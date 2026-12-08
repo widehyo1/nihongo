@@ -39,7 +39,14 @@ function defaultReading(ch: string): string {
   return toHiragana(ch);
 }
 
-/** 아오조라문고 형식 루비(｜기준《읽기》, 한자《읽기》)와 주석(［＃…］)을 처리한다. */
+/**
+ * 루비 괄호: 여는 글자 → 닫는 글자.
+ * ＜＞는 일본어 IME에서 < > 키로 바로 나오므로 직접 적기 좋은 기본 표기다(漢字＜かんじ＞).
+ * 반각 <>와 아오조라문고 형식 《》도 받는다.
+ */
+const RUBY_BRACKETS: Readonly<Record<string, string>> = { "＜": "＞", "<": ">", "《": "》" };
+
+/** 루비(｜기준＜읽기＞, 한자＜읽기＞, 아오조라문고 《》)와 주석(［＃…］)을 처리한다. 붙일 글자가 없으면 괄호를 그대로 둔다. */
 export function parseLine(raw: string): Segment[] {
   const text = raw.replace(/［＃[^］]*］/g, "");
   const segs: Segment[] = [];
@@ -53,8 +60,9 @@ export function parseLine(raw: string): Segment[] {
       i++;
       continue;
     }
-    if (ch === "《") {
-      const close = chars.indexOf("》", i + 1);
+    const closer = RUBY_BRACKETS[ch];
+    if (closer !== undefined) {
+      const close = chars.indexOf(closer, i + 1);
       if (close < 0) {
         segs.push({ surface: ch, reading: ch, ruby: false });
         i++;
@@ -68,8 +76,14 @@ export function parseLine(raw: string): Segment[] {
         start = segs.length;
         while (start > 0 && !segs[start - 1]!.ruby && isKanji(segs[start - 1]!.surface)) start--;
       }
+      if (start >= segs.length || reading === "") {
+        // 붙일 한자가 없거나 읽기가 비었다: 루비가 아니라 글자 그대로
+        segs.push({ surface: ch, reading: ch, ruby: false });
+        i++;
+        continue;
+      }
       const base = segs.splice(start).map((s) => s.surface).join("");
-      if (base !== "") segs.push({ surface: base, reading, ruby: true });
+      segs.push({ surface: base, reading, ruby: true });
       explicitStart = null;
       i = close + 1;
       continue;

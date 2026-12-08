@@ -10,3 +10,8 @@ node_modules/
 dist/
 test-results/
 .e2e-run/
+
+# macOS
+.DS_Store
+# 배포 허락이 없는 개인 편집 자료(docs/05 §2.1). 사전 가져오기 도구의 입력으로만 쓴다.
+/일본상용한자*.zip

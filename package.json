@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "app": "just -g mac app"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

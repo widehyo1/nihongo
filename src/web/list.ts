@@ -40,6 +40,7 @@ export async function showList(root: HTMLElement): Promise<() => void> {
         </span>
         <small>texts: ${esc(config.textsDir)}</small>
         <a class="settings-link" href="#/settings">설정</a>
+        <a class="kana-link" href="#/kana">가나 입력표</a>
       </header>
       ${texts.length === 0 ? `<p>글이 없습니다. ${esc(config.textsDir)}에 .txt 파일을 넣으세요.</p>` : body}
     </section>`;

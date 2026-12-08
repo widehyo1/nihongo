@@ -17,6 +17,24 @@ describe("parseLine 루비", () => {
     expect(segs.map((s) => s.surface).join("")).toBe("メロスは激怒した");
   });
 
+  it("IME로 바로 치는 전각 ＜＞ 루비 (기본 표기)", () => {
+    const segs = parseLine("邪智暴虐＜じゃちぼうぎゃく＞の王");
+    expect(segs[0]).toEqual({ surface: "邪智暴虐", reading: "じゃちぼうぎゃく", ruby: true });
+    expect(segs.map((s) => s.surface).join("")).toBe("邪智暴虐の王");
+  });
+
+  it("｜＜＞ 범위 지정과 반각 <> 루비", () => {
+    expect(parseLine("｜此の＜この＞市")[0]).toEqual({ surface: "此の", reading: "この", ruby: true });
+    expect(parseLine("此<こ>の")[0]).toEqual({ surface: "此", reading: "こ", ruby: true });
+  });
+
+  it("붙일 한자가 없거나 닫히지 않은 괄호는 글자 그대로", () => {
+    expect(parseLine("あ＜い＞う").map((s) => s.surface).join("")).toBe("あ＜い＞う");
+    expect(parseLine("A < B").map((s) => s.surface).join("")).toBe("A < B");
+    expect(parseLine("漢＜かん").map((s) => s.surface).join("")).toBe("漢＜かん");
+    expect(parseLine("漢＜＞字").map((s) => s.surface).join("")).toBe("漢＜＞字");
+  });
+
   it("가타카나 글자의 읽기는 히라가나", () => {
     expect(parseLine("メ")[0]).toEqual({ surface: "メ", reading: "め", ruby: false });
   });

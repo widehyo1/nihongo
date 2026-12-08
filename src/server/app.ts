@@ -12,9 +12,10 @@ import { applyEdits, loadEdits, saveEdits, upsertEdit, validateReading } from ".
 
 export class ConflictError extends Error {}
 
-type ReadingCache = { version: 1; sha1: string; readingKey: string; provider: string; lines: Line[] };
+type ReadingCache = { version: number; sha1: string; readingKey: string; provider: string; lines: Line[] };
 
-const CACHE_VERSION = 1;
+/** 본문 파싱(text.ts)이나 읽기 채우기 규칙이 바뀌면 올린다. 2: 루비 괄호 ＜＞·<> 추가 */
+const CACHE_VERSION = 2;
 
 function readingKey(t: LoadedText, provider: string): string {
   return createHash("sha1")
@@ -58,6 +59,11 @@ export function createApp(
   opts: { configPath?: string } = {},
 ): Hono {
   const app = new Hono();
+  // API 응답은 브라우저가 저장하지 않게 한다(목록·기록이 늘 최신이어야 한다).
+  app.use("/api/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
   let config = initial;
   let paths = resolvedPaths(config);
 

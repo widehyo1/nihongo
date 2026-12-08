@@ -8,6 +8,7 @@ import { summarize } from "../core/summary.ts";
 import { type Segment, buildTargetIme } from "../core/text.ts";
 import { api } from "./api.ts";
 import { esc, fmtTime, preferredInput, readingHref } from "./dom.ts";
+import { createKanaPanel } from "./kana.ts";
 import { canvasMeasure, layoutLines } from "./layout.ts";
 import { type ResultView, renderResult } from "./result.ts";
 
@@ -55,11 +56,12 @@ export async function showPractice(
         <label>현재 <meter class="kpm" min="0" max="${config.gaugeMaxKpm}"></meter> <b class="kpm-v">0타/분</b></label>
         <span class="page"></span>
         <span class="timer" data-testid="timer">00:00</span>
+        <button type="button" class="kana-toggle" tabindex="-1" title="가나 입력표 열기·닫기 (Tab)">あ 입력표 <kbd>Tab</kbd></button>
       </header>
       <div class="ime-warn" hidden>IME가 켜져 있습니다. 로마자 입력 모드에서는 IME를 끄세요.</div>
       <div class="mode-note"><small>입력: ${ime ? "IME 확정 비교 (변환해서 확정한 글자를 원문과 비교)" : "로마자 직접 입력"}</small></div>
       <div class="lines"></div>
-      <footer>Enter 다음 줄 · Backspace 지우기 · Esc 그만두기(결과 저장)
+      <footer>Enter 다음 줄 · Backspace 지우기 · Esc 그만두기(결과 저장) · Tab 가나 입력표
         <a class="reading-link" href="${readingHref(id, startLine)}">읽기 고치기</a></footer>
       <div class="overlay" hidden></div>
     </section>`;
@@ -114,6 +116,14 @@ export async function showPractice(
   imeInput.spellcheck = false;
   imeInput.setAttribute("aria-label", "입력");
   let composing = false;
+  const kana = createKanaPanel(() => {
+    if (ime && session.finishedAt === null) imeInput.focus();
+  });
+  root.querySelector(".practice")!.append(kana.el);
+  $<HTMLButtonElement>(".kana-toggle").addEventListener("click", (e) => {
+    (e.currentTarget as HTMLButtonElement).blur();
+    kana.toggle();
+  });
   let renderedPage = -1;
   let result: ResultView | null = null;
 
@@ -252,6 +262,13 @@ export async function showPractice(
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // 가나 입력표 열기·닫기: Tab(또는 F1. Mac은 fn+F1). 연습 상태(시간 포함)는 건드리지 않는다.
+    // IME 조합 중의 Tab은 IME 몫이라 열지 않는다.
+    if (e.key === "F1" || (e.key === "Tab" && !e.shiftKey && !e.isComposing && !composing)) {
+      e.preventDefault();
+      kana.toggle();
+      return;
+    }
     const warn = $<HTMLElement>(".ime-warn");
     if (ime && (e.isComposing || composing || e.keyCode === 229)) return; // 조합 중 키는 IME에 맡긴다
     if (!ime && (e.isComposing || e.key === "Process")) {
