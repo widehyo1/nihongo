@@ -4,11 +4,13 @@
  * - Enter 저장, Esc 선택 취소. "원래대로"는 선택 범위에 겹치는 사용자 편집을 지운다.
  * - 저장한 뒤 "이 글의 같은 단어 N곳도 고칠까요?"와 "다른 글에도 적용(사용자 읽기 사전에 저장)"을 묻는다 (docs/06 §4.3, T12).
  * - 단어를 고른 채 D 키(읽기 칸 안에서는 Alt+D) 또는 [사전] 버튼 → 사전 패널 (docs/06 §4.3, §5.3, T14).
+ * - 사전 패널의 [단어장에 넣기]로 단어장에 넣는다(문맥 = 지금 글·줄). 단어장 단어에는 밑줄, 복습 대상이면 다른 색 (docs/06 §4.5, T17).
  */
 import type { Segment } from "../core/text.ts";
 import { type TextBody, api } from "./api.ts";
-import { createDictPanel } from "./dictPanel.ts";
+import { DICT_ADD_VOCAB, createDictPanel } from "./dictPanel.ts";
 import { esc, practiceHref } from "./dom.ts";
+import { type VocabMark, handleAddVocab, vocabApi } from "./vocab-api.ts";
 
 const isKanjiSurface = (s: string) => /[\p{Script=Han}々〆ヶ]/u.test(s);
 
@@ -65,6 +67,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
       <p class="legend"><small>
         <span class="seg auto">자동</span> <span class="seg file">본문 루비·읽기 파일</span>
         <span class="seg user">고친 읽기</span> <span class="seg unread">읽기 없음</span>
+        <span class="seg vocab-mark">단어장 단어</span> <span class="seg vocab-mark vocab-due">복습할 단어</span>
         · 클릭: 선택, Shift+클릭: 범위 넓히기(합쳐서 한 읽기), Enter: 저장, Esc: 취소
       </small></p>
       <div class="rlines"></div>
@@ -100,6 +103,50 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     if (sel) input.focus();
   });
   document.body.append(dict.el);
+
+  /** 단어장 밑줄(T17). 줄 번호 → 자리. 글 sha1이 다르면 쓰지 않는다 */
+  let marks = new Map<number, VocabMark[]>();
+  let marksSha1 = "";
+  async function loadMarks() {
+    try {
+      const r = await vocabApi.marks(id);
+      marks = new Map();
+      for (const m of r.marks) marks.set(m.line, [...(marks.get(m.line) ?? []), m]);
+      marksSha1 = r.sha1;
+    } catch {
+      marks = new Map(); // 밑줄은 덤이다
+    }
+    applyMarks();
+  }
+  /** Segment가 단어 자리(줄 표기의 코드 포인트 위치)와 겹치면 밑줄 */
+  function applyMarks() {
+    linesEl.querySelectorAll(".seg.vocab-mark").forEach((e) => {
+      e.classList.remove("vocab-mark", "vocab-due");
+      e.removeAttribute("title");
+    });
+    if (marksSha1 !== text.sha1) return;
+    for (const [li, ms] of marks) {
+      const row = linesEl.querySelector(`.rline[data-line="${li}"]`);
+      const segs = text.lines[li]?.segments;
+      if (!row || !segs) continue;
+      let pos = 0;
+      segs.forEach((s, i) => {
+        const a = pos;
+        pos += [...s.surface].length;
+        const hit = ms.filter((m) => m.start < pos && a < m.end);
+        if (!hit.length) return;
+        const el = row.querySelector(`.seg[data-i="${i}"]`);
+        if (!el) return;
+        el.classList.add("vocab-mark");
+        if (hit.some((m) => m.due)) el.classList.add("vocab-due");
+        el.setAttribute("title", `단어장: ${hit.map((m) => m.key.replace("|", " · ")).join(", ")}`);
+      });
+    }
+  }
+  const onAddVocab = async (e: Event) => {
+    if (await handleAddVocab(e)) void loadMarks();
+  };
+  dict.el.addEventListener(DICT_ADD_VOCAB, onAddVocab);
 
   /** 고른 범위의 단어로 사전을 연다. 한 Segment면 단어 색인의 기본형·읽기로, 넓힌 범위면 그 글자열 그대로 찾는다(06 §4.4) */
   async function openDict() {
@@ -171,6 +218,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
           `<div class="rline" data-line="${li}"><span class="ln">${li + 1}</span><span class="segs">${l.segments.map(segHtml).join("")}</span></div>`,
       )
       .join("");
+    applyMarks();
     markSelection();
   }
 
@@ -305,6 +353,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   document.addEventListener("keydown", onKey);
 
   renderLines();
+  void loadMarks();
   linesEl.querySelector(`.rline[data-line="${focusLine}"]`)?.scrollIntoView({ block: "center" });
   return () => {
     document.removeEventListener("keydown", onKey);
