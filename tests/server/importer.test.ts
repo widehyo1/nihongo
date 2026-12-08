@@ -142,6 +142,8 @@ describe("P 검색", () => {
     let u = new URL(calls.at(-1)!);
     expect(u.searchParams.getAll("artistId[]")).toEqual(["310"]);
     expect(u.searchParams.get("sort")).toBe("RatingScore");
+    // 기본 종류: 원곡 + 리마스터(공주열차 空奏列車 같은 P 본인의 리마스터)
+    expect(u.searchParams.get("songTypes")).toBe("Original,Remaster");
     res = await app.request("/api/import/search?artist=310&sort=new");
     u = new URL(calls.at(-1)!);
     expect(u.searchParams.get("sort")).toBe("PublishDate");

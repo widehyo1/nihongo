@@ -266,7 +266,8 @@ export function createImporter(deps: ImporterDeps = {}): Register {
         const sortQ = c.req.query("sort");
         const sort = sortQ === "new" ? "PublishDate" : sortQ === "popular" || (artistId !== undefined && !sortQ) ? "RatingScore" : undefined;
         const r = await client.searchSongs(q, {
-          songTypes: types === "all" ? "" : types || "Original",
+          // 기본: 원곡 + 리마스터(P 본인이 다시 낸 곡. 예: Orangestar 空奏列車는 VocaDB에서 Remaster다)
+          songTypes: types === "all" ? "" : types || "Original,Remaster",
           start: Number.isFinite(start) ? start : 0,
           maxResults: Number.isFinite(max) ? max : 20,
           ...(artistId !== undefined ? { artistId } : {}),

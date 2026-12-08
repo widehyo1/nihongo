@@ -93,7 +93,7 @@ export const importApi = {
     call<{ items: SongOut[]; totalCount: number }>(
       `/api/import/search?${new URLSearchParams({
         q,
-        types: opts.all ? "all" : "Original",
+        types: opts.all ? "all" : "Original,Remaster",
         start: String(opts.start ?? 0),
         max: String(opts.max ?? 20),
         ...(opts.artist !== undefined ? { artist: String(opts.artist), sort: opts.sort ?? "popular" } : {}),

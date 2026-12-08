@@ -165,7 +165,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
   }
 
   function songRow(s: SongOut): string {
-    const kind = s.songType === "Original" ? "원곡" : s.songType === "Cover" ? "커버" : s.songType;
+    const kind = ({ Original: "원곡", Remaster: "리마스터", Cover: "커버", Remix: "리믹스" } as Record<string, string>)[s.songType] ?? s.songType;
     return `<li>
         <button type="button" class="pick" data-song="${s.id}">${esc(s.name)}</button>
         <small class="meta">${esc(s.producers.join("・") || s.artistString)}${s.singers.length ? ` · ${esc(s.singers.join("・"))}` : ""}</small>
