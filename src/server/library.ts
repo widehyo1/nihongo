@@ -3,9 +3,10 @@
  * - .txt만 읽는다. <이름>.reading.txt는 같은 글의 읽기 파일이라 목록에서 뺀다.
  * - 인코딩: BOM(UTF-8/UTF-16LE/BE) → UTF-8 → Shift_JIS 순서로 판별한다.
  * - 경로는 textsDir 안에 있어야 한다. .., 절대 경로, 밖을 가리키는 심볼릭 링크는 거부한다.
+ * - 폴더 = textsDir의 하위 디렉터리 (docs/06 §4.1). 트리는 listFolders, 조작은 folders.ts.
  */
 import { createHash } from "node:crypto";
-import { readFile, readdir, realpath } from "node:fs/promises";
+import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { type Document, parseDocument } from "../core/text.ts";
 
@@ -34,21 +35,35 @@ export function decodeText(buf: Uint8Array): { text: string; encoding: Encoding 
   throw new Error("인코딩을 판별할 수 없습니다 (UTF-8, UTF-16, Shift_JIS가 아님)");
 }
 
-const READING_SUFFIX = ".reading.txt";
-const isTextFile = (name: string) => name.endsWith(".txt") && !name.endsWith(READING_SUFFIX);
+export const READING_SUFFIX = ".reading.txt";
+export const isTextFile = (name: string) => name.endsWith(".txt") && !name.endsWith(READING_SUFFIX);
+/** 글 id에 딸린 읽기 파일 id (<이름>.reading.txt). */
+export const readingIdOf = (id: string) => id.replace(/\.txt$/, READING_SUFFIX);
 const stem = (name: string) => name.replace(/\.txt$/, "");
 const toId = (rel: string) => rel.split(sep).join("/");
 
-function isInside(root: string, p: string): boolean {
+/** p가 root 아래에 있는가(root 자체는 아님). */
+export function isInside(root: string, p: string): boolean {
   const r = relative(root, p);
   return r !== "" && !r.startsWith("..") && !isAbsolute(r);
 }
 
+/**
+ * 상대 경로(/ 구분)의 모양만 검사한다. 빈 칸·.·..·\·절대 경로·제어 문자는 거부한다.
+ * allowEmpty면 ""(textsDir 자체)를 받는다.
+ */
+export function checkRelPath(p: string, allowEmpty = false): void {
+  if (p === "") {
+    if (allowEmpty) return;
+    throw new PathError("경로가 비었습니다");
+  }
+  if (isAbsolute(p) || p.includes("\\") || /[\u0000-\u001f]/.test(p)) throw new PathError(`잘못된 경로: ${p}`);
+  if (p.split("/").some((s) => s === "" || s === "." || s === "..")) throw new PathError(`잘못된 경로: ${p}`);
+}
+
 /** id(textsDir 기준 상대 경로, / 구분)를 실제 경로로 바꾼다. */
 export async function resolveTextPath(root: string, id: string): Promise<string> {
-  if (id === "" || isAbsolute(id) || id.includes("\\") || id.split("/").some((p) => p === ".." || p === ".")) {
-    throw new PathError(`잘못된 경로: ${id}`);
-  }
+  checkRelPath(id);
   if (!isTextFile(id)) throw new PathError(`txt 파일이 아님: ${id}`);
   const realRoot = await realpath(root);
   let real: string;
@@ -153,4 +168,82 @@ async function resolveReadingPath(root: string, id: string): Promise<string> {
   }
   if (!isInside(realRoot, real)) throw new PathError(`디렉터리 밖을 가리킴: ${rid}`);
   return real;
+}
+
+/**
+ * 폴더 경로(textsDir 기준, ""는 textsDir 자체)를 실제 경로로 바꾼다 (docs/06 §4.1).
+ * 디렉터리여야 하고, 심볼릭 링크로 밖을 가리키면 거부한다.
+ */
+export async function resolveFolderPath(root: string, path: string): Promise<string> {
+  checkRelPath(path, true);
+  const realRoot = await realpath(root);
+  if (path === "") return realRoot;
+  let real: string;
+  try {
+    real = await realpath(join(realRoot, ...path.split("/")));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new NotFoundError(path);
+    throw e;
+  }
+  if (!isInside(realRoot, real)) throw new PathError(`디렉터리 밖을 가리킴: ${path}`);
+  if (!(await stat(real)).isDirectory()) throw new PathError(`폴더가 아님: ${path}`);
+  return real;
+}
+
+export type FolderNode = {
+  /** textsDir 기준 경로(/ 구분). 맨 위는 "" */
+  path: string;
+  name: string;
+  /** 이 폴더에 바로 든 글 수 */
+  count: number;
+  /** 하위 폴더까지 합친 글 수 */
+  total: number;
+  children: FolderNode[];
+};
+
+async function walkFolders(realRoot: string, dir: string, path: string, name: string): Promise<FolderNode> {
+  const node: FolderNode = { path, name, count: 0, total: 0, children: [] };
+  const entries = await readdir(dir, { withFileTypes: true });
+  for (const e of entries) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) {
+      const child = await walkFolders(realRoot, p, path === "" ? e.name : `${path}/${e.name}`, e.name);
+      node.children.push(child);
+      node.total += child.total;
+    } else if ((e.isFile() || e.isSymbolicLink()) && isTextFile(e.name)) {
+      // scanTexts와 같은 규칙: 밖을 가리키는 링크는 세지 않는다.
+      try {
+        if (!isInside(realRoot, await realpath(p))) continue;
+      } catch {
+        continue;
+      }
+      node.count++;
+    }
+  }
+  node.total += node.count;
+  node.children.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return node;
+}
+
+/** 폴더 트리 (docs/06 §4.1). 빈 폴더도 넣는다. 디렉터리를 가리키는 심볼릭 링크는 따라가지 않는다. */
+export async function listFolders(root: string): Promise<FolderNode> {
+  const realRoot = await realpath(root);
+  return walkFolders(realRoot, realRoot, "", "");
+}
+
+/** 글 id와 sha1만 (본문 파싱 없이). 기록 잇기(docs/06 §4.1)에 쓴다. */
+export async function hashTexts(root: string): Promise<{ id: string; sha1: string }[]> {
+  const realRoot = await realpath(root);
+  const rels: string[] = [];
+  await walk(realRoot, realRoot, rels);
+  const out: { id: string; sha1: string }[] = [];
+  for (const rel of rels.sort()) {
+    try {
+      const buf = await readFile(join(realRoot, rel));
+      out.push({ id: toId(rel), sha1: createHash("sha1").update(buf).digest("hex") });
+    } catch {
+      // 읽을 수 없는 파일은 건너뛴다
+    }
+  }
+  return out;
 }
