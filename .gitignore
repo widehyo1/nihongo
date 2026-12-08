@@ -1,0 +1,12 @@
+# 원본 한컴 타자연습 설치 파일과 추출물, 복호화 본문(저작권 자료)
+HTTOnline.exe
+*.exe
+/vendor-extract/
+
+# 연습용 글은 저장소 밖 texts_dir에 둔다 (docs/02 §8-4)
+/texts/
+
+node_modules/
+dist/
+test-results/
+.e2e-run/

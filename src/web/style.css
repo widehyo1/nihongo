@@ -1,0 +1,87 @@
+:root {
+  --bg: #f4f6f2;
+  --panel: #ffffff;
+  --ink: #23262b;
+  --muted: #6b7280;
+  --line: #d9ddd4;
+  --accent: #3f7d4e;
+  --ok: #23262b;
+  --bad: #c62828;
+  --current: #eef6e8;
+  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+body { margin: 0; }
+[hidden] { display: none !important; }
+main { max-width: 1280px; margin: 0 auto; padding: 16px; }
+a { color: var(--accent); }
+small { color: var(--muted); }
+.error { color: var(--bad); }
+
+/* 목록 */
+.list header { display: flex; align-items: baseline; gap: 16px; }
+.list ul { list-style: none; padding: 0; }
+.list li { padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 6px; border-radius: 6px; }
+.list li .test { float: right; font-size: 0.85em; }
+
+/* 연습 */
+.practice { position: relative; }
+.status {
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+}
+.status .title { font-weight: 600; margin-right: auto; }
+.status meter { width: 120px; vertical-align: middle; }
+.status .timer { font: 600 1.4em ui-monospace, monospace; padding: 2px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.ime-warn { margin-top: 8px; padding: 8px 12px; background: #fff3cd; border: 1px solid #e0c060; border-radius: 6px; }
+.lines { margin-top: 12px; }
+.line { padding: 6px 16px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.line.current { background: var(--current); }
+.line .src { font-size: 24px; line-height: 2.1; white-space: pre; }
+.line .src rt { font-size: 0.5em; color: var(--muted); }
+/* 입력 줄: INPUT_SCALE(practice.ts)과 맞춘다 */
+.line .typed { font-size: 19.2px; min-height: 1.6em; line-height: 1.6; white-space: pre; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; background: #fff; }
+.line.current .typed { border-color: var(--accent); }
+.typed .s1 { color: var(--ok); }
+.typed .s2 { color: var(--bad); text-decoration: underline wavy; }
+.typed .pending { font-family: ui-monospace, monospace; border-bottom: 2px solid var(--muted); }
+.typed .pending.bad { color: var(--bad); border-color: var(--bad); }
+.typed .caret { display: inline-block; width: 2px; height: 1.1em; background: var(--accent); vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.practice footer { margin-top: 10px; color: var(--muted); font-size: 0.9em; }
+
+/* 결과 */
+.overlay { position: absolute; inset: 0; background: rgb(0 0 0 / 0.25); display: grid; place-items: center; }
+.result { background: var(--panel); padding: 24px 32px; border-radius: 8px; min-width: 320px; }
+.result dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; }
+.result dt { color: var(--muted); }
+.result dd { margin: 0; font-weight: 600; }
+
+/* M5: 목록 보강, 결과 */
+.list li { display: flex; align-items: baseline; gap: 12px; }
+.list li .meta { flex: 1; }
+.list li .actions { display: flex; gap: 12px; font-size: 0.9em; }
+.list li .test { float: none; }
+.result .best { color: var(--accent); font-weight: 700; }
+.result .typos { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 1.2em; margin: 4px 0; }
+.result .saved { margin-top: 12px; }
+
+/* M6: IME 모드 */
+.list .input-toggle { display: inline-flex; gap: 4px; align-items: center; font-size: 0.9em; }
+.list .input-toggle button { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.list .input-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.mode-note { margin-top: 6px; }
+.typed .ime-input {
+  font: inherit; border: none; outline: none; background: transparent; padding: 0; margin: 0;
+  field-sizing: content; min-width: 2em; color: var(--ink);
+}
+
+/* M7: 설정, 검정 표시 */
+.list .settings-link { margin-left: auto; }
+.settings form { display: grid; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px; max-width: 760px; }
+.settings header { display: flex; align-items: baseline; gap: 16px; }
+.settings fieldset { border: none; padding: 0; margin: 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.settings legend { float: left; margin-right: 8px; }
+.settings .msg.ok { color: var(--accent); }
+.status .badge { background: var(--accent); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 0.85em; }

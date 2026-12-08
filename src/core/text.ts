@@ -1,0 +1,161 @@
+/**
+ * 본문 파싱과 정규화 (docs/02 §2.2, docs/03 §5).
+ */
+import { DEFAULT_PUNCT } from "./romaji.ts";
+import { unitStrokes } from "./metrics.ts";
+import { isAsciiPrintable, isHiragana, toHiragana } from "./kana.ts";
+
+/** 표시 단위. 루비가 있는 한자 덩어리 하나, 또는 한 글자. */
+/** ruby: 후리가나를 표시한다. auto: 읽기를 자동으로 채웠다(읽기 파일 또는 형태소 분석). */
+export type Segment = { surface: string; reading: string; ruby: boolean; auto?: boolean };
+export type Line = { segments: Segment[] };
+export type Document = { title: string; lines: Line[] };
+
+/** 판정 목표. units는 칠 단위(모드 B: 가나 한 글자씩), segOf는 각 단위가 속한 Segment 번호. */
+export type Target = {
+  units: string[];
+  segOf: number[];
+  segments: Segment[];
+  /** 단위별 키 수. 없으면 units에서 계산한다(모드 B). 모드 A는 읽기에서 나눠 준다. */
+  strokes?: number[];
+};
+
+const KANJI_RE = /[\p{Script=Han}々〆ヶ]/u;
+export const isKanji = (ch: string) => KANJI_RE.test(ch);
+
+/** 한 글자의 기본 읽기. 가나는 히라가나로, 한자는 빈 문자열(서버가 채운다), 그 밖에는 글자 그대로. */
+function defaultReading(ch: string): string {
+  if (isKanji(ch)) return "";
+  return toHiragana(ch);
+}
+
+/** 아오조라문고 형식 루비(｜기준《읽기》, 한자《읽기》)와 주석(［＃…］)을 처리한다. */
+export function parseLine(raw: string): Segment[] {
+  const text = raw.replace(/［＃[^］]*］/g, "");
+  const segs: Segment[] = [];
+  const chars = [...text];
+  let explicitStart: number | null = null; // ｜ 이후 segs 위치
+  let i = 0;
+  while (i < chars.length) {
+    const ch = chars[i]!;
+    if (ch === "｜" || ch === "|") {
+      explicitStart = segs.length;
+      i++;
+      continue;
+    }
+    if (ch === "《") {
+      const close = chars.indexOf("》", i + 1);
+      if (close < 0) {
+        segs.push({ surface: ch, reading: ch, ruby: false });
+        i++;
+        continue;
+      }
+      const reading = toHiragana(chars.slice(i + 1, close).join(""));
+      let start: number;
+      if (explicitStart !== null) {
+        start = explicitStart;
+      } else {
+        start = segs.length;
+        while (start > 0 && !segs[start - 1]!.ruby && isKanji(segs[start - 1]!.surface)) start--;
+      }
+      const base = segs.splice(start).map((s) => s.surface).join("");
+      if (base !== "") segs.push({ surface: base, reading, ruby: true });
+      explicitStart = null;
+      i = close + 1;
+      continue;
+    }
+    segs.push({ surface: ch, reading: defaultReading(ch), ruby: false });
+    i++;
+  }
+  return segs;
+}
+
+const TRIM_RE = /^[\s　]+|[\s　]+$/g;
+
+export function parseDocument(raw: string, fallbackTitle: string): Document {
+  const rows = raw.replace(/^﻿/, "").replace(/\r\n?/g, "\n").split("\n");
+  let title = fallbackTitle;
+  const first = rows.findIndex((r) => r.replace(TRIM_RE, "") !== "");
+  if (first >= 0) {
+    const m = /^#\s+(.+)$/.exec(rows[first]!.replace(TRIM_RE, ""));
+    if (m) {
+      title = m[1]!.trim();
+      rows.splice(first, 1);
+    }
+  }
+  const lines: Line[] = [];
+  for (const r of rows) {
+    const t = r.replace(TRIM_RE, "");
+    if (t === "") continue;
+    lines.push({ segments: parseLine(t) });
+  }
+  return { title, lines };
+}
+
+const PUNCT_KANA = new Set(Object.values(DEFAULT_PUNCT));
+
+/** 칠 수 있는 단위인가: 히라가나, 장음, punctMap의 기호, 반각 ASCII. */
+export function isTypeable(u: string): boolean {
+  return isHiragana(u) || u === "ー" || PUNCT_KANA.has(u) || isAsciiPrintable(u);
+}
+
+/** 한 단위로 정규화: 가타카나→히라가나, 전각 영숫자·기호→반각(NFKC). 가나 기호(、。「」ー・)는 그대로 둔다. */
+function normalizeUnits(s: string): string[] {
+  const out: string[] = [];
+  for (const ch of toHiragana(s)) {
+    if (isHiragana(ch) || ch === "ー" || PUNCT_KANA.has(ch)) {
+      out.push(ch);
+      continue;
+    }
+    out.push(...ch.normalize("NFKC"));
+  }
+  return out;
+}
+
+/** Segment 열에서 판정 목표를 만든다. 칠 수 없는 글자는 단위에서 빠지고 표시만 된다. */
+export function buildTarget(segments: Segment[]): Target {
+  const units: string[] = [];
+  const segOf: number[] = [];
+  segments.forEach((seg, si) => {
+    const src = seg.ruby || isKanji(seg.surface[0] ?? "") ? seg.reading : seg.surface;
+    for (const u of normalizeUnits(src)) {
+      if (!isTypeable(u)) continue;
+      units.push(u);
+      segOf.push(si);
+    }
+  });
+  return { units, segOf, segments };
+}
+
+/** 반각·전각 공백: 모드 A에서는 칠 단위에서 뺀다. */
+const isBlank = (ch: string) => ch === " " || ch === "\u3000";
+
+/** 모드 A(IME 확정 비교) 단위 정규화: 전각 영숫자·반각 가타카나 등은 NFKC, 그 밖은 그대로. */
+export function normalizeImeChar(ch: string): string[] {
+  return [...ch.normalize("NFKC")];
+}
+
+/**
+ * 모드 A 목표: 표시 글자를 그대로 단위로 쓴다(공백 제외).
+ * 키 수는 Segment 읽기의 최소 로마자 타수 합을 그 Segment의 글자 수로 나눠 준다(나머지는 앞 글자부터).
+ */
+export function buildTargetIme(segments: Segment[], punct = DEFAULT_PUNCT): Target {
+  const units: string[] = [];
+  const segOf: number[] = [];
+  const strokes: number[] = [];
+  segments.forEach((seg, si) => {
+    const chars = [...seg.surface].filter((c) => !isBlank(c)).flatMap(normalizeImeChar);
+    if (chars.length === 0) return;
+    const reading = buildTarget([seg]).units;
+    const total = reading.length > 0 ? unitStrokes(reading, punct).reduce((a, b) => a + b, 0) : chars.length;
+    const base = Math.floor(total / chars.length);
+    let rest = total - base * chars.length;
+    for (const c of chars) {
+      units.push(c);
+      segOf.push(si);
+      strokes.push(base + (rest > 0 ? 1 : 0));
+      if (rest > 0) rest--;
+    }
+  });
+  return { units, segOf, segments, strokes };
+}

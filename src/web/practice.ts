@@ -1,0 +1,332 @@
+/**
+ * 연습 화면 (원본 01 §3 / docs/02 §5.2 / docs/03 M4, M5).
+ * 원문 줄과 입력 줄의 쌍을 쪽당 linesPerPage개 보여 주고, 정확도·타/분 게이지와 쪽, 경과 시간을 표시한다.
+ * 끝나거나 Esc로 그만두면 결과를 보여 주고 기록을 저장한다.
+ */
+import { type InputMode, type Mode, type Session, createSession, dispatch, snapshot } from "../core/session.ts";
+import { summarize } from "../core/summary.ts";
+import { type Segment, buildTargetIme } from "../core/text.ts";
+import { api } from "./api.ts";
+import { esc, fmtTime, preferredInput } from "./dom.ts";
+import { canvasMeasure, layoutLines } from "./layout.ts";
+import { type ResultView, renderResult } from "./result.ts";
+
+/** 입력 줄 글꼴 비율(style.css의 .typed font-size와 맞춘다). 읽기 폭이 입력 줄에 들어가도록 줄 나누기에 쓴다. */
+const INPUT_SCALE = 0.8;
+
+function srcHtml(segs: Segment[]): string {
+  return segs
+    .map((s) => (s.ruby ? `<ruby>${esc(s.surface)}<rt>${esc(s.reading)}</rt></ruby>` : esc(s.surface)))
+    .join("");
+}
+
+function typedHtml(typed: readonly string[], states: readonly number[], pending: string | null): string {
+  let html = typed.map((ch, i) => `<span class="s${states[i] ?? 2}">${esc(ch)}</span>`).join("");
+  if (pending !== null) {
+    if (pending !== "") {
+      const ok = (states[typed.length] ?? 2) !== 2;
+      html += `<span class="pending ${ok ? "ok" : "bad"}">${esc(pending)}</span>`;
+    }
+    html += `<span class="caret"></span>`;
+  }
+  return html;
+}
+
+export async function showPractice(
+  root: HTMLElement,
+  id: string,
+  mode: Mode,
+  from = 0,
+  seg = 0,
+  inputOverride?: InputMode,
+): Promise<() => void> {
+  const [config, text, entries] = await Promise.all([api.config(), api.text(id), api.texts()]);
+  const inputMode: InputMode = inputOverride ?? preferredInput() ?? config.inputMode;
+  const ime = inputMode === "ime";
+  const prevBestKpm = entries.find((e) => e.id === id)?.best?.kpm;
+  const per = config.linesPerPage;
+  const startLine = Math.min(from, Math.max(text.lines.length - 1, 0));
+  const startSeg = Math.min(seg, Math.max((text.lines[startLine]?.segments.length ?? 1) - 1, 0));
+  root.innerHTML = `
+    <section class="practice">
+      <header class="status" data-testid="status">
+        <span class="title">${mode === "test" ? `<b class="badge">検定 ${Math.round(config.testSeconds / 60 * 10) / 10}分</b> ` : ""}${esc(text.title)}${startLine > 0 || startSeg > 0 ? ` <small>(${startLine + 1}행${startSeg > 0 ? " 중간" : ""}부터)</small>` : ""}</span>
+        <label>정확도 <meter class="acc" min="0" max="100"></meter> <b class="acc-v">0%</b></label>
+        <label>현재 <meter class="kpm" min="0" max="${config.gaugeMaxKpm}"></meter> <b class="kpm-v">0타/분</b></label>
+        <span class="page"></span>
+        <span class="timer" data-testid="timer">00:00</span>
+      </header>
+      <div class="ime-warn" hidden>IME가 켜져 있습니다. 로마자 입력 모드에서는 IME를 끄세요.</div>
+      <div class="mode-note"><small>입력: ${ime ? "IME 확정 비교 (변환해서 확정한 글자를 원문과 비교)" : "로마자 직접 입력"}</small></div>
+      <div class="lines"></div>
+      <footer>Enter 다음 줄 · Backspace 지우기 · Esc 그만두기(결과 저장)</footer>
+      <div class="overlay" hidden></div>
+    </section>`;
+  const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
+  const linesEl = $<HTMLDivElement>(".lines");
+  const status = $<HTMLElement>(".status");
+  const overlay = $<HTMLDivElement>(".overlay");
+
+  // 원문 줄 글꼴로 폭을 잰다.
+  const probe = document.createElement("div");
+  probe.className = "line";
+  probe.innerHTML = `<div class="src">あ</div>`;
+  linesEl.append(probe);
+  const font = getComputedStyle(probe.firstElementChild!).font;
+  probe.remove();
+  // 이어 치기: 시작 문단은 startSeg번째 Segment부터. Segment 객체는 원본과 같은 참조라 위치를 되찾을 수 있다.
+  const practiceLines = text.lines.slice(startLine).map((l, i) => (i === 0 ? { segments: l.segments.slice(startSeg) } : l));
+  const layout = layoutLines(practiceLines, {
+    maxWidth: linesEl.clientWidth - 32,
+    measure: canvasMeasure(font),
+    // 로마자 모드는 입력 줄에 읽기(가나)가 들어가야 하므로 루비 폭을 입력 글꼴 비율로 잰다.
+    rubyScale: ime ? 0.5 : Math.max(0.5, INPUT_SCALE),
+    linesPerPage: per,
+  });
+  /** 화면 줄 → 원문 줄 번호(전체 기준)와 그 줄 안의 Segment 번호 */
+  const positionOf = (displayIdx: number) => {
+    const d = layout.lines[displayIdx]!;
+    const line = startLine + d.source;
+    const segIdx = text.lines[line]!.segments.indexOf(d.segments[0]!);
+    return { line, seg: Math.max(segIdx, 0) };
+  };
+
+  const targets = ime ? layout.lines.map((d) => buildTargetIme(d.segments, config.punctMap)) : layout.targets;
+  let session: Session = createSession(targets, {
+    linesPerPage: per,
+    mode,
+    testMs: config.testSeconds * 1000,
+    punct: config.punctMap,
+    inputMode,
+    enterOnly: config.enterOnly,
+    autoAdvance: config.autoAdvance,
+  });
+  /** 자유 연습에서 쪽마다 결과 보기(resultPerPage). 보는 동안 세션을 멈춘다. */
+  const perPageResult = config.resultPerPage && mode === "free";
+  let pageResultShownFor = -1;
+
+  // IME 모드: 현재 입력 줄 안에 실제 <input>을 두고, 조합은 브라우저가 그리게 한다.
+  const imeInput = document.createElement("input");
+  imeInput.className = "ime-input";
+  imeInput.lang = "ja";
+  imeInput.autocomplete = "off";
+  imeInput.spellcheck = false;
+  imeInput.setAttribute("aria-label", "입력");
+  let composing = false;
+  let renderedPage = -1;
+  let result: ResultView | null = null;
+
+  function renderStatus(now: number) {
+    const snap = snapshot(session, now);
+    $<HTMLMeterElement>(".acc").value = snap.accuracy;
+    $<HTMLElement>(".acc-v").textContent = `${Math.round(snap.accuracy)}%`;
+    $<HTMLMeterElement>(".kpm").value = snap.kpm;
+    $<HTMLElement>(".kpm-v").textContent = `${Math.round(snap.kpm)}타/분`;
+    $<HTMLElement>(".page").textContent = `${snap.page}쪽 / 총 ${snap.totalPages}쪽`;
+    $<HTMLElement>(".timer").textContent = fmtTime(snap.remainingMs ?? snap.elapsedMs);
+    status.dataset.accuracy = snap.accuracy.toFixed(2);
+    status.dataset.kpm = snap.kpm.toFixed(1);
+    status.dataset.page = `${snap.page}/${snap.totalPages}`;
+    return snap;
+  }
+
+  function showResult() {
+    if (!result) return;
+    overlay.hidden = false;
+    overlay.innerHTML = renderResult(result);
+  }
+
+  /** 끝났을 때 한 번: 결과를 만들고 기록을 저장한다. */
+  async function onFinished() {
+    const summary = summarize(session);
+    result = { title: text.title, summary, totalLines: layout.lines.length, prevBestKpm, saved: "saving" };
+    if (session.startedAt === null || session.history.length === 0) {
+      result.saved = "skipped";
+      showResult();
+      return;
+    }
+    showResult();
+    try {
+      await api.postResult({
+        ts: new Date().toISOString(),
+        text: id,
+        text_sha1: text.sha1,
+        mode,
+        input: inputMode,
+        from_line: startLine,
+        next_line: summary.completed ? 0 : positionOf(session.lineIdx).line,
+        next_seg: summary.completed ? 0 : positionOf(session.lineIdx).seg,
+        completed: summary.completed,
+        elapsed_ms: Math.round(summary.elapsedMs),
+        kpm: summary.kpm,
+        cpm: summary.cpm,
+        accuracy: summary.accuracy,
+        lines_done: summary.linesDone,
+        typos: summary.typos,
+      });
+      result.saved = "saved";
+    } catch (e) {
+      result.saved = { error: (e as Error).message };
+    }
+    showResult();
+  }
+
+  function render() {
+    const snap = renderStatus(performance.now());
+    if (snap.finished) return;
+    const start = (snap.page - 1) * per;
+    if (renderedPage !== snap.page) {
+      renderedPage = snap.page;
+      linesEl.innerHTML = layout.lines
+        .slice(start, start + per)
+        .map((l) => `<div class="line"><div class="src">${srcHtml(l.segments)}</div><div class="typed"></div></div>`)
+        .join("");
+    }
+    linesEl.querySelectorAll<HTMLDivElement>(".line").forEach((row, k) => {
+      const idx = start + k;
+      const typedEl = row.querySelector<HTMLDivElement>(".typed")!;
+      row.classList.toggle("current", idx === session.lineIdx);
+      row.classList.toggle("done", idx < session.lineIdx);
+      if (idx < session.lineIdx) {
+        const h = session.history[idx]!;
+        typedEl.innerHTML = typedHtml(h.typed, h.states, null);
+      } else if (idx === session.lineIdx) {
+        if (ime) {
+          if (imeInput.parentElement !== typedEl) {
+            typedEl.innerHTML = `<span class="committed"></span>`;
+            typedEl.append(imeInput);
+            imeInput.focus();
+          }
+          typedEl.querySelector(".committed")!.innerHTML = typedHtml(session.input.committed, snap.states, null);
+        } else {
+          typedEl.innerHTML = typedHtml(session.input.committed, snap.states, session.input.pending);
+        }
+      } else {
+        typedEl.innerHTML = "";
+      }
+    });
+  }
+
+  /** 상태를 바꾸고, 이번에 끝났으면 결과 처리를 시작한다. 쪽이 넘어갔으면 쪽 결과를 보여 준다. */
+  function apply(next: Session) {
+    const wasRunning = session.finishedAt === null;
+    const prevLine = session.lineIdx;
+    session = next;
+    if (
+      perPageResult && session.finishedAt === null && session.lineIdx !== prevLine &&
+      session.lineIdx % per === 0 && pageResultShownFor !== session.lineIdx
+    ) {
+      pageResultShownFor = session.lineIdx;
+      session = dispatch(session, { type: "pause" }, performance.now());
+      const snap = snapshot(session, performance.now());
+      overlay.hidden = false;
+      overlay.innerHTML = `
+        <div class="result page-result" data-testid="page-result" role="dialog" aria-label="쪽 결과">
+          <h2>${snap.page - 1}쪽 끝</h2>
+          <dl>
+            <dt>타/분</dt><dd>${Math.round(snap.kpm)}</dd>
+            <dt>정확도</dt><dd>${snap.accuracy.toFixed(1)}%</dd>
+            <dt>경과 시간</dt><dd>${fmtTime(snap.elapsedMs)}</dd>
+          </dl>
+          <p>아무 키나 누르면 이어서 칩니다 (시간은 멈춰 있습니다)</p>
+        </div>`;
+    }
+    render();
+    if (wasRunning && session.finishedAt !== null) void onFinished();
+  }
+
+  const goList = () => {
+    location.hash = "#/";
+  };
+
+  function onKey(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const warn = $<HTMLElement>(".ime-warn");
+    if (ime && (e.isComposing || composing || e.keyCode === 229)) return; // 조합 중 키는 IME에 맡긴다
+    if (!ime && (e.isComposing || e.key === "Process")) {
+      warn.hidden = false;
+      e.preventDefault();
+      return;
+    }
+    warn.hidden = true;
+    const now = performance.now();
+    if (session.pausedAt !== null && session.finishedAt === null && e.key !== "Escape") {
+      // 쪽 결과를 닫고 이어서 친다. 이 키는 입력으로 쓰지 않는다.
+      e.preventDefault();
+      session = dispatch(session, { type: "resume" }, now);
+      overlay.hidden = true;
+      overlay.innerHTML = "";
+      render();
+      if (ime) imeInput.focus();
+      return;
+    }
+    if (session.finishedAt !== null) {
+      if (e.key === "Enter" || e.key === "Escape") {
+        e.preventDefault();
+        goList();
+      } else if (e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        window.dispatchEvent(new HashChangeEvent("hashchange")); // 같은 글을 처음부터 다시
+      }
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (session.startedAt === null) goList();
+      else apply(dispatch(session, { type: "abort" }, now));
+      return;
+    }
+    if (ime) {
+      if (e.key === "Enter") {
+        commitImeValue();
+        apply(dispatch(session, { type: "enter" }, now));
+        e.preventDefault();
+      } else if (e.key === "Backspace" && imeInput.value === "") {
+        apply(dispatch(session, { type: "backspace" }, now));
+        e.preventDefault();
+      }
+      return; // 그 밖의 키는 <input>이 받는다
+    }
+    if (e.key === "Enter") apply(dispatch(session, { type: "enter" }, now));
+    else if (e.key === "Backspace") apply(dispatch(session, { type: "backspace" }, now));
+    else if (e.key.length === 1) apply(dispatch(session, { type: "key", key: e.key }, now));
+    else return;
+    e.preventDefault();
+  }
+
+  /** <input>에 남은 확정 글자를 세션에 넘기고 비운다. */
+  function commitImeValue() {
+    const v = imeInput.value;
+    if (v === "") return;
+    imeInput.value = "";
+    apply(dispatch(session, { type: "commit", text: v }, performance.now()));
+  }
+  imeInput.addEventListener("compositionstart", () => {
+    composing = true;
+  });
+  imeInput.addEventListener("compositionend", () => {
+    composing = false;
+    commitImeValue();
+  });
+  imeInput.addEventListener("input", (e) => {
+    if (!(e as InputEvent).isComposing && !composing) commitImeValue();
+  });
+  const refocus = () => {
+    if (ime && session.finishedAt === null) imeInput.focus();
+  };
+  root.addEventListener("click", refocus);
+
+  const timer = setInterval(() => {
+    if (session.finishedAt !== null) return;
+    const next = dispatch(session, { type: "tick" }, performance.now());
+    if (next.finishedAt !== null) apply(next);
+    else renderStatus(performance.now());
+  }, 200);
+
+  window.addEventListener("keydown", onKey);
+  render();
+  return () => {
+    clearInterval(timer);
+    window.removeEventListener("keydown", onKey);
+  };
+}

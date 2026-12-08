@@ -1,0 +1,156 @@
+/**
+ * 글 디렉터리 (docs/02 §2.1, docs/03 §7 M2).
+ * - .txt만 읽는다. <이름>.reading.txt는 같은 글의 읽기 파일이라 목록에서 뺀다.
+ * - 인코딩: BOM(UTF-8/UTF-16LE/BE) → UTF-8 → Shift_JIS 순서로 판별한다.
+ * - 경로는 textsDir 안에 있어야 한다. .., 절대 경로, 밖을 가리키는 심볼릭 링크는 거부한다.
+ */
+import { createHash } from "node:crypto";
+import { readFile, readdir, realpath } from "node:fs/promises";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { type Document, parseDocument } from "../core/text.ts";
+
+export class PathError extends Error {}
+export class NotFoundError extends Error {}
+
+export type Encoding = "utf-8" | "utf-16le" | "utf-16be" | "shift_jis";
+
+export function decodeText(buf: Uint8Array): { text: string; encoding: Encoding } {
+  if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(buf.subarray(3)), encoding: "utf-8" };
+  }
+  if (buf[0] === 0xff && buf[1] === 0xfe) {
+    return { text: new TextDecoder("utf-16le").decode(buf.subarray(2)), encoding: "utf-16le" };
+  }
+  if (buf[0] === 0xfe && buf[1] === 0xff) {
+    return { text: new TextDecoder("utf-16be").decode(buf.subarray(2)), encoding: "utf-16be" };
+  }
+  for (const enc of ["utf-8", "shift_jis"] as const) {
+    try {
+      return { text: new TextDecoder(enc, { fatal: true }).decode(buf), encoding: enc };
+    } catch {
+      // 다음 인코딩
+    }
+  }
+  throw new Error("인코딩을 판별할 수 없습니다 (UTF-8, UTF-16, Shift_JIS가 아님)");
+}
+
+const READING_SUFFIX = ".reading.txt";
+const isTextFile = (name: string) => name.endsWith(".txt") && !name.endsWith(READING_SUFFIX);
+const stem = (name: string) => name.replace(/\.txt$/, "");
+const toId = (rel: string) => rel.split(sep).join("/");
+
+function isInside(root: string, p: string): boolean {
+  const r = relative(root, p);
+  return r !== "" && !r.startsWith("..") && !isAbsolute(r);
+}
+
+/** id(textsDir 기준 상대 경로, / 구분)를 실제 경로로 바꾼다. */
+export async function resolveTextPath(root: string, id: string): Promise<string> {
+  if (id === "" || isAbsolute(id) || id.includes("\\") || id.split("/").some((p) => p === ".." || p === ".")) {
+    throw new PathError(`잘못된 경로: ${id}`);
+  }
+  if (!isTextFile(id)) throw new PathError(`txt 파일이 아님: ${id}`);
+  const realRoot = await realpath(root);
+  let real: string;
+  try {
+    real = await realpath(join(realRoot, ...id.split("/")));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new NotFoundError(id);
+    throw e;
+  }
+  if (!isInside(realRoot, real)) throw new PathError(`디렉터리 밖을 가리킴: ${id}`);
+  return real;
+}
+
+export type TextEntry = {
+  id: string;
+  title: string;
+  group: string;
+  chars: number;
+  lines: number;
+  sha1?: string;
+  encoding?: Encoding;
+  error?: string;
+};
+
+function countChars(doc: Document): number {
+  let n = 0;
+  for (const l of doc.lines) for (const s of l.segments) n += [...s.surface].length;
+  return n;
+}
+
+async function walk(realRoot: string, dir: string, out: string[]): Promise<void> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  for (const e of entries) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) {
+      await walk(realRoot, p, out);
+    } else if ((e.isFile() || e.isSymbolicLink()) && isTextFile(e.name)) {
+      let real: string;
+      try {
+        real = await realpath(p);
+      } catch {
+        continue;
+      }
+      if (isInside(realRoot, real)) out.push(relative(realRoot, p));
+    }
+  }
+}
+
+export async function scanTexts(root: string): Promise<TextEntry[]> {
+  const realRoot = await realpath(root);
+  const rels: string[] = [];
+  await walk(realRoot, realRoot, rels);
+  rels.sort();
+  const out: TextEntry[] = [];
+  for (const rel of rels) {
+    const id = toId(rel);
+    const parts = id.split("/");
+    const name = parts.pop()!;
+    const base: TextEntry = { id, title: stem(name), group: parts.join("/"), chars: 0, lines: 0 };
+    try {
+      const buf = await readFile(join(realRoot, rel));
+      const sha1 = createHash("sha1").update(buf).digest("hex");
+      const { text, encoding } = decodeText(buf);
+      const doc = parseDocument(text, base.title);
+      out.push({ ...base, title: doc.title, chars: countChars(doc), lines: doc.lines.length, sha1, encoding });
+    } catch (e) {
+      out.push({ ...base, error: (e as Error).message });
+    }
+  }
+  return out;
+}
+
+export type LoadedText = { id: string; doc: Document; sha1: string; readingLines: string[] | null };
+
+/** 글 하나와, 있으면 같은 이름의 .reading.txt를 읽는다. */
+export async function readText(root: string, id: string): Promise<LoadedText> {
+  const path = await resolveTextPath(root, id);
+  const buf = await readFile(path);
+  const sha1 = createHash("sha1").update(buf).digest("hex");
+  const { text } = decodeText(buf);
+  const doc = parseDocument(text, stem(id.split("/").pop()!));
+  let readingLines: string[] | null = null;
+  try {
+    const rpath = await resolveReadingPath(root, id);
+    const rtext = decodeText(await readFile(rpath)).text;
+    readingLines = parseDocument(rtext, "").lines.map((l) => l.segments.map((s) => s.surface).join(""));
+  } catch (e) {
+    if (!(e instanceof NotFoundError)) throw e;
+  }
+  return { id, doc, sha1, readingLines };
+}
+
+async function resolveReadingPath(root: string, id: string): Promise<string> {
+  const rid = id.replace(/\.txt$/, READING_SUFFIX);
+  const realRoot = await realpath(root);
+  let real: string;
+  try {
+    real = await realpath(join(realRoot, ...rid.split("/")));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new NotFoundError(rid);
+    throw e;
+  }
+  if (!isInside(realRoot, real)) throw new PathError(`디렉터리 밖을 가리킴: ${rid}`);
+  return real;
+}

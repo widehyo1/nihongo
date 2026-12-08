@@ -1,0 +1,85 @@
+/** 서버 API 호출 (docs/03 §6). */
+import type { Line } from "../core/text.ts";
+
+export type ClientConfig = {
+  inputMode: "romaji" | "ime";
+  linesPerPage: number;
+  gaugeMaxKpm: number;
+  testSeconds: number;
+  enterOnly: boolean;
+  autoAdvance: boolean;
+  resultPerPage: boolean;
+  punctMap: Record<string, string>;
+  textsDir: string;
+  textsDirRaw: string;
+  dataDir: string;
+};
+
+export type ConfigPatch = Partial<
+  Pick<ClientConfig, "inputMode" | "linesPerPage" | "gaugeMaxKpm" | "testSeconds" | "enterOnly" | "autoAdvance" | "resultPerPage" | "punctMap">
+> & { textsDir?: string };
+
+export type TextEntry = {
+  id: string;
+  title: string;
+  group: string;
+  chars: number;
+  lines: number;
+  sha1?: string;
+  encoding?: string;
+  error?: string;
+  plays?: number;
+  best?: { kpm: number; accuracy: number; ts: string };
+  lastPlayed?: string;
+  resumeLine?: number;
+  resumeSeg?: number;
+};
+
+export type ResultRecord = {
+  ts: string;
+  text: string;
+  text_sha1: string;
+  mode: "free" | "test";
+  input: "romaji" | "ime";
+  from_line: number;
+  next_line: number;
+  next_seg: number;
+  completed: boolean;
+  elapsed_ms: number;
+  kpm: number;
+  cpm: number;
+  accuracy: number;
+  lines_done: number;
+  typos: Record<string, number>;
+};
+export type TextBody = { id: string; title: string; sha1: string; lines: Line[] };
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  const body = (await res.json()) as T & { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `${res.status} ${url}`);
+  return body;
+}
+
+export const api = {
+  config: () => getJson<ClientConfig>("/api/config"),
+  texts: () => getJson<TextEntry[]>("/api/texts"),
+  text: (id: string) => getJson<TextBody>(`/api/texts/${encodeURIComponent(id)}`),
+  putConfig: async (patch: ConfigPatch) => {
+    const res = await fetch("/api/config", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const body = (await res.json()) as { error?: string };
+    if (!res.ok) throw new Error(body.error ?? `설정 저장 실패: ${res.status}`);
+  },
+  postResult: async (r: ResultRecord) => {
+    const res = await fetch("/api/results", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(r),
+    });
+    if (!res.ok) throw new Error(`기록 저장 실패: ${res.status}`);
+  },
+};
