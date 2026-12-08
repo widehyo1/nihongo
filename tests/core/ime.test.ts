@@ -50,3 +50,17 @@ describe("IME 모드 세션", () => {
     expect(s.input).toEqual({ committed: [], pending: "" });
   });
 });
+
+describe("IME 모드 반각 가타카나", () => {
+  it("목표는 전각으로 맞추고 탁점은 합친다", () => {
+    expect(buildTargetIme(parseLine("ｿﾝﾅｶﾞ")).units).toEqual(["ソ", "ン", "ナ", "ガ"]);
+  });
+
+  it("반각으로 확정해 쳐도(ｶﾞ 두 글자) 한 글자로 판정한다", () => {
+    const opts = { linesPerPage: 5, mode: "free" as const, testMs: 300000, inputMode: "ime" as const };
+    let s = createSession([buildTargetIme(parseLine("ｶﾞﾝ"))], opts);
+    s = dispatch(s, { type: "commit", text: "ｶﾞﾝ" }, 0);
+    expect(s.input.committed).toEqual(["ガ", "ン"]);
+  });
+});
+

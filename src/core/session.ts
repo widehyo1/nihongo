@@ -8,7 +8,7 @@ import { isAsciiPrintable, isHiragana } from "./kana.ts";
 import { type UnitState, judgeLine } from "./judge.ts";
 import { type LineTally, ZERO_TALLY, accuracy, addTally, perMinute, unitStrokes } from "./metrics.ts";
 import { DEFAULT_PUNCT, EMPTY, type RomajiState, backspace, feed, feedLiteral, flush } from "./romaji.ts";
-import { type Target, normalizeImeChar } from "./text.ts";
+import { type Target, normalizeImeText } from "./text.ts";
 
 export type Mode = "free" | "test";
 /** romaji: 로마자 직접 입력(모드 B), ime: IME 확정 비교(모드 A) */
@@ -148,7 +148,7 @@ export function dispatch(s: Session, ev: SessionEvent, now: number): Session {
       return finish(s, now);
     case "commit": {
       if (s.opts.inputMode !== "ime" || ev.text === "") return s;
-      const chars = [...ev.text].flatMap(normalizeImeChar);
+      const chars = normalizeImeText(ev.text); // 확정 글자열 통째로 NFKC: 반각 ｶﾞ도 ガ 하나
       return maybeAuto({ ...s, input: { committed: [...s.input.committed, ...chars], pending: "" }, startedAt: s.startedAt ?? now }, now);
     }
     case "key": {

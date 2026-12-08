@@ -33,6 +33,9 @@ export type Target = {
 const KANJI_RE = /[\p{Script=Han}々〆ヶ]/u;
 export const isKanji = (ch: string) => KANJI_RE.test(ch);
 
+/** 반각 탁점·반탁점 */
+const HALF_VOICED = new Set(["\uFF9E", "\uFF9F"]);
+
 /** 한 글자의 기본 읽기. 가나는 히라가나로, 한자는 빈 문자열(서버가 채운다), 그 밖에는 글자 그대로. */
 function defaultReading(ch: string): string {
   if (isKanji(ch)) return "";
@@ -88,6 +91,14 @@ export function parseLine(raw: string): Segment[] {
       i = close + 1;
       continue;
     }
+    // 반각 탁점·반탁점(ﾞ ﾟ)은 따로 저장된 글자라 앞 글자와 한 Segment로 묶는다(ｶﾞ → 판정 단위 ガ 하나)
+    const prev = segs.at(-1);
+    if (HALF_VOICED.has(ch) && prev && !prev.ruby && !isKanji(prev.surface)) {
+      prev.surface += ch;
+      prev.reading = defaultReading(prev.surface);
+      i++;
+      continue;
+    }
     segs.push({ surface: ch, reading: defaultReading(ch), ruby: false });
     i++;
   }
@@ -123,17 +134,12 @@ export function isTypeable(u: string): boolean {
   return isHiragana(u) || u === "ー" || PUNCT_KANA.has(u) || isAsciiPrintable(u);
 }
 
-/** 한 단위로 정규화: 가타카나→히라가나, 전각 영숫자·기호→반각(NFKC). 가나 기호(、。「」ー・)는 그대로 둔다. */
+/**
+ * 한 단위로 정규화: 먼저 NFKC(반각 가타카나→전각, ｶﾞ→ガ, 전각 영숫자·기호→반각), 그다음 가타카나→히라가나.
+ * 가나 기호(、。「」ー・)는 NFKC에서 바뀌지 않는다.
+ */
 function normalizeUnits(s: string): string[] {
-  const out: string[] = [];
-  for (const ch of toHiragana(s)) {
-    if (isHiragana(ch) || ch === "ー" || PUNCT_KANA.has(ch)) {
-      out.push(ch);
-      continue;
-    }
-    out.push(...ch.normalize("NFKC"));
-  }
-  return out;
+  return [...toHiragana(s.normalize("NFKC"))];
 }
 
 /** Segment 열에서 판정 목표를 만든다. 칠 수 없는 글자는 단위에서 빠지고 표시만 된다. */
@@ -154,9 +160,9 @@ export function buildTarget(segments: Segment[]): Target {
 /** 반각·전각 공백: 모드 A에서는 칠 단위에서 뺀다. */
 const isBlank = (ch: string) => ch === " " || ch === "\u3000";
 
-/** 모드 A(IME 확정 비교) 단위 정규화: 전각 영숫자·반각 가타카나 등은 NFKC, 그 밖은 그대로. */
-export function normalizeImeChar(ch: string): string[] {
-  return [...ch.normalize("NFKC")];
+/** 모드 A: IME로 확정한 글자열을 단위로. 통째로 NFKC해야 반각 탁점이 앞 글자와 합쳐진다 */
+export function normalizeImeText(text: string): string[] {
+  return [...text.normalize("NFKC")];
 }
 
 /**
@@ -168,7 +174,8 @@ export function buildTargetIme(segments: Segment[], punct = DEFAULT_PUNCT): Targ
   const segOf: number[] = [];
   const strokes: number[] = [];
   segments.forEach((seg, si) => {
-    const chars = [...seg.surface].filter((c) => !isBlank(c)).flatMap(normalizeImeChar);
+    // Segment 단위로 NFKC: 반각 ｶﾞ(두 글자)가 ガ 하나가 된다
+    const chars = [...seg.surface.normalize("NFKC")].filter((c) => !isBlank(c));
     if (chars.length === 0) return;
     const reading = buildTarget([seg]).units;
     const total = reading.length > 0 ? unitStrokes(reading, punct).reduce((a, b) => a + b, 0) : chars.length;

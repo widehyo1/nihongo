@@ -76,3 +76,15 @@ describe("buildTarget", () => {
     expect(buildTarget(parseLine("猫")).units).toEqual([]);
   });
 });
+
+describe("반각 가타카나", () => {
+  it("반각 탁점·반탁점은 앞 글자와 한 Segment가 된다(표시는 원문 그대로)", () => {
+    const segs = parseLine("ｶﾞｯｺｳﾍﾟﾝ");
+    expect(segs.map((s) => s.surface)).toEqual(["ｶﾞ", "ｯ", "ｺ", "ｳ", "ﾍﾟ", "ﾝ"]);
+  });
+
+  it("로마자 모드: 반각 가타카나도 히라가나 단위로 친다", () => {
+    expect(buildTarget(parseLine("なんでｿﾝﾅこと")).units).toEqual(["な", "ん", "で", "そ", "ん", "な", "こ", "と"]);
+    expect(buildTarget(parseLine("ｶﾞｯｺｳﾍﾟﾝｰ")).units).toEqual(["が", "っ", "こ", "う", "ぺ", "ん", "ー"]);
+  });
+});
