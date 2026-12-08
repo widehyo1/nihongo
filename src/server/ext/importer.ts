@@ -4,7 +4,9 @@
  * - 이미 있으면 덮어쓰지 않고 409.
  * - 저장한 뒤 dataDir/meta/<sha1>.json 에 출처를 남긴다(meta.ts).
  *
- * GET  /api/import/search?q=…&types=Original|all&start=0&max=20
+ * GET  /api/import/search?q=…&types=Original|all&start=0&max=20   (제목 검색)
+ * GET  /api/import/search?artist=<아티스트 id>&sort=popular|new&…  (P의 곡)
+ * GET  /api/import/artists?q=…                (P 검색, 팔로워 순)
  * GET  /api/import/preview?song=<VocaDB 곡 id>
  * POST /api/import/preview  { raw, title?, producer?, rubyOffLines?, noRuby?, tidyBlank?, expandRepeats? }
  * POST /api/import/save     { text, folder?, name?, title?, producer?, singers?, tags?, source }
@@ -252,18 +254,36 @@ export function createImporter(deps: ImporterDeps = {}): Register {
     app.get(
       "/api/import/search",
       handle(async (c) => {
+        // 제목 검색(q) 또는 P의 곡(artist=<VocaDB 아티스트 id>, sort=popular|new)
         const q = (c.req.query("q") ?? "").trim();
-        if (q === "") return c.json({ items: [], totalCount: 0 });
+        const artistQ = c.req.query("artist");
+        const artistId = artistQ === undefined ? undefined : Number(artistQ);
+        if (artistId !== undefined && (!Number.isInteger(artistId) || artistId <= 0)) throw new BadRequest("artist가 아티스트 id가 아닙니다");
+        if (q === "" && artistId === undefined) return c.json({ items: [], totalCount: 0 });
         const types = c.req.query("types");
         const start = Number(c.req.query("start") ?? 0);
         const max = Number(c.req.query("max") ?? 20);
+        const sortQ = c.req.query("sort");
+        const sort = sortQ === "new" ? "PublishDate" : sortQ === "popular" || (artistId !== undefined && !sortQ) ? "RatingScore" : undefined;
         const r = await client.searchSongs(q, {
           songTypes: types === "all" ? "" : types || "Original",
           start: Number.isFinite(start) ? start : 0,
           maxResults: Number.isFinite(max) ? max : 20,
+          ...(artistId !== undefined ? { artistId } : {}),
+          ...(sort ? { sort } : {}),
         });
         const imported = await importedSongs(ctx.paths());
         return c.json({ items: r.items.map((s) => songOut(s, imported)), totalCount: r.totalCount });
+      }),
+    );
+
+    // P(아티스트) 검색: GET /api/import/artists?q= → { items: VocaArtist[] } (팔로워 순)
+    app.get(
+      "/api/import/artists",
+      handle(async (c) => {
+        const q = (c.req.query("q") ?? "").trim();
+        if (q === "") return c.json({ items: [] });
+        return c.json({ items: await client.searchArtists(q) });
       }),
     );
 

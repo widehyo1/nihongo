@@ -67,3 +67,15 @@
 .imp-done h2 { margin: 0 0 6px; color: var(--accent); }
 .imp-done .links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .imp-done .links a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; }
+
+/* VocaDB 제목/P 찾기 */
+.imp-mode { display: inline-flex; gap: 8px; align-items: center; }
+.imp-mode label { white-space: nowrap; }
+.artist-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 6px 0; }
+.imp-sort { display: inline-flex; gap: 4px; }
+.imp-sort button { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 2px 8px; cursor: pointer; font: inherit; }
+.imp-sort button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.artist-head .link { border: none; background: none; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
+.artists { list-style: none; padding: 0; }
+.imp-results ul.artists { margin: 0; }
+.imp-results ul.artists li { display: flex; align-items: baseline; gap: 12px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 4px; }

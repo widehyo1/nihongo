@@ -85,6 +85,13 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
   let vocaQ = query.get("q") ?? "";
   let vocaAll = false;
   let vocaStart = 0;
+  /** VocaDB 찾기: 제목 검색 / P(아티스트) 검색 */
+  let vocaMode: "title" | "p" = query.get("mode") === "p" ? "p" : "title";
+  /** P 검색에서 고른 P. 고르면 그 P의 곡 목록을 보인다 */
+  const artistQ = Number(query.get("artist"));
+  let artist: { id: number; name: string } | null =
+    Number.isInteger(artistQ) && artistQ > 0 ? { id: artistQ, name: query.get("an") ?? "" } : null;
+  let vocaSort: "popular" | "new" = query.get("sort") === "new" ? "new" : "popular";
   let fandomQ = query.get("src") === "fandom" ? (query.get("title") ?? "") : "";
   const paste = { raw: "", title: "", producer: "", url: "", songId: undefined as number | undefined };
 
@@ -127,8 +134,13 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
   function renderTabs() {
     root.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
     if (tab === "vocadb") {
+      const p = vocaMode === "p";
       findEl.innerHTML = `<form class="imp-form">
-          <input type="search" name="q" value="${esc(vocaQ)}" placeholder="곡명 · P명 (일본어·로마자)" aria-label="VocaDB 검색어">
+          <span class="imp-mode" role="radiogroup" aria-label="찾는 방법">
+            <label><input type="radio" name="mode" value="title" ${p ? "" : "checked"}> 제목</label>
+            <label><input type="radio" name="mode" value="p" ${p ? "checked" : ""}> P</label>
+          </span>
+          <input type="search" name="q" value="${esc(vocaQ)}" placeholder="${p ? "P 이름 (예: Orangestar, deco27, ハチ)" : "곡 제목 (일본어·로마자)"}" aria-label="${p ? "P 이름" : "곡 제목"}">
           <label><input type="checkbox" name="all" ${vocaAll ? "checked" : ""}> 커버·리믹스도</label>
           <button type="submit">찾기</button>
         </form>`;
@@ -163,20 +175,68 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
       </li>`;
   }
 
-  async function searchVoca(more = false) {
+  function vocaHash() {
+    const h = new URLSearchParams();
+    if (vocaQ.trim()) h.set("q", vocaQ.trim());
+    if (vocaMode === "p") h.set("mode", "p");
+    if (vocaMode === "p" && artist) {
+      h.set("artist", String(artist.id));
+      if (artist.name) h.set("an", artist.name);
+      if (vocaSort === "new") h.set("sort", "new");
+    }
+    setHash(h.toString());
+  }
+
+  /** P 검색: 아티스트 목록. 하나를 고르면 그 P의 곡(searchVoca) */
+  async function searchArtists() {
     const q = vocaQ.trim();
     if (q === "") return;
     const my = ++seq;
+    artist = null;
+    say("P를 찾는 중…");
+    vocaHash();
+    try {
+      const r = await importApi.artists(q);
+      if (disposed || my !== seq) return;
+      say(r.items.length === 0 ? `'${esc(q)}' 이름의 P를 찾지 못했습니다. 일본어 이름이나 다른 표기로 찾아 보세요.` : "P를 고르세요.");
+      resultsEl.innerHTML = r.items.length
+        ? `<ul class="artists">${r.items
+            .map(
+              (a) => `<li><button type="button" class="pick" data-artist="${a.id}" data-name="${esc(a.name)}">${esc(a.name)}</button>
+                ${a.additionalNames ? `<small class="meta">${esc(a.additionalNames)}</small>` : ""}
+                <span class="tags"><span class="tag">${esc(a.artistType)}</span><a class="ext" href="${esc(a.url)}" target="_blank" rel="noopener">VocaDB</a></span></li>`,
+            )
+            .join("")}</ul>`
+        : "";
+    } catch (e) {
+      if (my === seq) say(`찾지 못했습니다: ${esc((e as Error).message)}`, true);
+    }
+  }
+
+  async function searchVoca(more = false) {
+    const q = vocaQ.trim();
+    const byArtist = vocaMode === "p" && artist !== null;
+    if (q === "" && !byArtist) return;
+    const my = ++seq;
     if (!more) vocaStart = 0;
     say("찾는 중…");
-    setHash(`q=${encodeURIComponent(q)}`);
+    vocaHash();
     try {
-      const r = await importApi.search(q, { all: vocaAll, start: vocaStart, max: 20 });
+      const r = byArtist
+        ? await importApi.search("", { all: vocaAll, start: vocaStart, max: 20, artist: artist!.id, sort: vocaSort })
+        : await importApi.search(q, { all: vocaAll, start: vocaStart, max: 20 });
       if (disposed || my !== seq) return;
       say("");
       const rows = r.items.map(songRow).join("");
+      const head = byArtist
+        ? `<div class="artist-head"><b>${esc(artist!.name || `P ${artist!.id}`)}</b>의 곡 <span class="count">${r.totalCount}곡</span>
+            <span class="imp-sort" role="group" aria-label="정렬">${(["popular", "new"] as const)
+              .map((k) => `<button type="button" data-sort="${k}" aria-pressed="${vocaSort === k}">${k === "popular" ? "인기순" : "최신순"}</button>`)
+              .join("")}</span>
+            <button type="button" class="link" data-other-artist>다른 P 고르기</button></div>`
+        : `<p class="count">${r.totalCount}곡</p>`;
       if (more) resultsEl.querySelector("ul")?.insertAdjacentHTML("beforeend", rows);
-      else resultsEl.innerHTML = r.items.length === 0 ? `<p class="empty">결과가 없습니다.</p>` : `<p class="count">${r.totalCount}곡</p><ul class="songs">${rows}</ul>`;
+      else resultsEl.innerHTML = r.items.length === 0 ? `${byArtist ? head : ""}<p class="empty">결과가 없습니다.</p>` : `${head}<ul class="songs">${rows}</ul>`;
       vocaStart += r.items.length;
       resultsEl.querySelector(".more")?.remove();
       if (vocaStart < r.totalCount && r.items.length > 0) resultsEl.insertAdjacentHTML("beforeend", `<button type="button" class="more">더 보기</button>`);
@@ -464,6 +524,17 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
       renderTabs();
       return;
     }
+    const ar = t.closest<HTMLElement>("[data-artist]");
+    if (ar) {
+      artist = { id: Number(ar.dataset.artist), name: ar.dataset.name ?? "" };
+      return void searchVoca();
+    }
+    const sortBtn = t.closest<HTMLElement>("[data-sort]");
+    if (sortBtn) {
+      vocaSort = sortBtn.dataset.sort === "new" ? "new" : "popular";
+      return void searchVoca();
+    }
+    if (t.closest("[data-other-artist]")) return void searchArtists();
     const song = t.closest<HTMLElement>("[data-song]");
     if (song) return void openSong(Number(song.dataset.song));
     const page = t.closest<HTMLElement>("[data-page]");
@@ -515,7 +586,9 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
     if (tab === "vocadb") {
       vocaQ = String(fd.get("q") ?? "");
       vocaAll = fd.get("all") !== null;
-      void searchVoca();
+      vocaMode = fd.get("mode") === "p" ? "p" : "title";
+      if (vocaMode === "p") void searchArtists();
+      else void searchVoca();
     } else if (tab === "fandom") {
       fandomQ = String(fd.get("q") ?? "");
       void searchFandom();
@@ -530,6 +603,17 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
 
   root.addEventListener("change", (ev) => {
     const t = ev.target as HTMLInputElement;
+    // 제목/P 바꾸기: 입력 칸 안내만 바꾼다(찾기는 찾기 버튼으로)
+    if (t.name === "mode" && t.closest(".imp-form")) {
+      vocaMode = t.value === "p" ? "p" : "title";
+      const q = findEl.querySelector<HTMLInputElement>("input[name=q]");
+      if (q) {
+        q.placeholder = vocaMode === "p" ? "P 이름 (예: Orangestar, deco27, ハチ)" : "곡 제목 (일본어·로마자)";
+        q.setAttribute("aria-label", vocaMode === "p" ? "P 이름" : "곡 제목");
+        q.focus();
+      }
+      return;
+    }
     const d = draft;
     if (!d) return;
     if (t.dataset.line !== undefined) {
@@ -577,6 +661,8 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
   const songQ = Number(query.get("song"));
   if (Number.isInteger(songQ) && songQ > 0) void openSong(songQ);
   else if (tab === "fandom" && fandomQ) void openFandom(fandomQ);
+  else if (tab === "vocadb" && vocaMode === "p" && artist) void searchVoca();
+  else if (tab === "vocadb" && vocaMode === "p" && vocaQ) void searchArtists();
   else if (tab === "vocadb" && vocaQ) void searchVoca();
 
   return () => {

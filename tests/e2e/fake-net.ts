@@ -1,6 +1,6 @@
 /**
  * e2e용 가짜 외부 서비스. playwright.config.ts가 NIHONGO_FAKE_NET=1로 개발 서버를 띄우면 vite.config.ts가 이것을 createApp에 넣는다.
- * VocaDB는 곡 하나(가사 있음), Fandom은 늘 없음(404)을 돌려준다. 외부 네트워크에 나가지 않는다.
+ * VocaDB는 곡 하나(가사 있음)와 P 하나(試験*27, id 777), Fandom은 늘 없음(404)을 돌려준다. 외부 네트워크에 나가지 않는다.
  */
 import type { ImporterDeps } from "../../src/server/ext/importer.ts";
 import { createFandomClient } from "../../src/server/fandom.ts";
@@ -25,6 +25,11 @@ const vocadb: FetchLike = async (url) => {
   const routes: Record<string, unknown> = {
     "/api/songs": { items: [FAKE_SONG], totalCount: 1 },
     [`/api/songs/${FAKE_SONG.id}`]: FAKE_SONG,
+    // P 검색: 'deco27'처럼 기호가 빠진 이름은 단어 맞춤(Words)으로만 찾힌다
+    "/api/artists":
+      u.searchParams.get("nameMatchMode") === "Words" || /試験/.test(u.searchParams.get("query") ?? "")
+        ? { items: [{ id: 777, name: "試験*27", artistType: "Producer", additionalNames: "Shiken" }] }
+        : { items: [] },
   };
   const body = routes[u.pathname];
   if (body === undefined) return new Response("", { status: 404 });

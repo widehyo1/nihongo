@@ -134,3 +134,42 @@ describe("createVocaDbClient", () => {
     await expect(down.getSong(1)).rejects.toBeInstanceOf(VocaDbError);
   });
 });
+
+describe("P(아티스트) 검색", () => {
+  it("아티스트를 팔로워 순으로 찾고, P·서클 종류만 묻는다", async () => {
+    const calls: string[] = [];
+    const client = createVocaDbClient({
+      fetch: fakeFetch({ "/api/artists": { items: [{ id: 2734, name: "Orangestar", artistType: "Producer", additionalNames: "蜜柑星P" }] } }, calls),
+    });
+    const r = await client.searchArtists("orangestar");
+    expect(r).toEqual([{ id: 2734, name: "Orangestar", artistType: "Producer", additionalNames: "蜜柑星P", url: "https://vocadb.net/Ar/2734" }]);
+    const u = new URL(calls[0]!);
+    expect(u.searchParams.get("query")).toBe("orangestar");
+    expect(u.searchParams.get("sort")).toBe("FollowerCount");
+    expect(u.searchParams.get("artistTypes")).toContain("Producer");
+  });
+
+  it("없으면 글자·숫자 경계를 띄워 단어로 다시 찾는다 (deco27 → DECO*27)", async () => {
+    const calls: string[] = [];
+    const fetch: FetchLike = async (url) => {
+      calls.push(url);
+      const u = new URL(url);
+      const items = u.searchParams.get("nameMatchMode") === "Words" ? [{ id: 45, name: "DECO*27", artistType: "Producer" }] : [];
+      return new Response(JSON.stringify({ items }), { status: 200 });
+    };
+    const r = await createVocaDbClient({ fetch }).searchArtists("deco27");
+    expect(r.map((a) => a.name)).toEqual(["DECO*27"]);
+    expect(new URL(calls[1]!).searchParams.get("query")).toBe("deco 27");
+  });
+
+  it("아티스트의 곡: artistId[]로 찾고 정렬을 고른다", async () => {
+    const calls: string[] = [];
+    const client = createVocaDbClient({ fetch: fakeFetch({ "/api/songs": { items: [ORIGINAL], totalCount: 1 } }, calls) });
+    const r = await client.searchSongs("", { artistId: 310, sort: "PublishDate" });
+    expect(r.items[0]!.id).toBe(8394);
+    const u = new URL(calls[0]!);
+    expect(u.searchParams.getAll("artistId[]")).toEqual(["310"]);
+    expect(u.searchParams.get("sort")).toBe("PublishDate");
+    expect(u.searchParams.get("query")).toBeNull();
+  });
+});

@@ -25,6 +25,7 @@ const COVER = { id: 15763, name: "千本桜", songType: "Cover", artistString: "
 const NOLYRICS = { id: 99, name: "無歌詞", songType: "Original", artistString: "誰かP feat. 初音ミク", lyrics: [] };
 const SLASH = { ...ORIGINAL, id: 777, name: "A/B: C?", artistString: "P/Q feat. 初音ミク", artists: [] };
 
+const calls: string[] = [];
 const fake: FetchLike = async (url) => {
   const u = new URL(url);
   const routes: Record<string, unknown> = {
@@ -33,7 +34,9 @@ const fake: FetchLike = async (url) => {
     "/api/songs/15763": COVER,
     "/api/songs/99": NOLYRICS,
     "/api/songs/777": SLASH,
+    "/api/artists": { items: [{ id: 310, name: "黒うさP", artistType: "Producer", additionalNames: "WhiteFlame" }] },
   };
+  calls.push(url);
   const body = routes[u.pathname];
   if (body === undefined) return new Response("", { status: 404 });
   return new Response(JSON.stringify(body), { status: 200 });
@@ -120,6 +123,29 @@ describe("GET /api/import/search", () => {
   it("빈 검색어", async () => {
     const res = await app.request("/api/import/search?q=");
     expect(await res.json()).toEqual({ items: [], totalCount: 0 });
+  });
+});
+
+describe("P 검색", () => {
+  it("GET /api/import/artists: P 목록", async () => {
+    const res = await app.request("/api/import/artists?q=kurousa");
+    expect(res.status).toBe(200);
+    const j = (await res.json()) as { items: { id: number; name: string; url: string }[] };
+    expect(j.items).toEqual([expect.objectContaining({ id: 310, name: "黒うさP", url: "https://vocadb.net/Ar/310" })]);
+  });
+
+  it("GET /api/import/search?artist=: 그 P의 곡, 기본 인기순, sort=new면 최신순", async () => {
+    calls.length = 0;
+    let res = await app.request("/api/import/search?artist=310");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { items: unknown[] }).items).toHaveLength(3);
+    let u = new URL(calls.at(-1)!);
+    expect(u.searchParams.getAll("artistId[]")).toEqual(["310"]);
+    expect(u.searchParams.get("sort")).toBe("RatingScore");
+    res = await app.request("/api/import/search?artist=310&sort=new");
+    u = new URL(calls.at(-1)!);
+    expect(u.searchParams.get("sort")).toBe("PublishDate");
+    expect((await app.request("/api/import/search?artist=abc")).status).toBe(400);
   });
 });
 

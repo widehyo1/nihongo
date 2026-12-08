@@ -26,3 +26,22 @@ test("VocaDB에서 찾아 미리 보고 저장하면 서재에 글이 생긴다"
   await page.getByRole("link", { name: "서재에서 보기" }).click();
   await expect(page.locator(`li[data-id="${SAVED}"]`)).toBeVisible();
 });
+
+test("P로 찾기: P를 고르면 그 P의 곡 목록, 정렬을 바꾼다", async ({ page }) => {
+  await page.goto("/#/import");
+  await page.getByLabel("P", { exact: true }).check();
+  const q = page.getByLabel("P 이름");
+  await q.fill("shiken27"); // 표기가 달라도 글자·숫자 경계로 다시 찾는다
+  await q.press("Enter");
+  const pick = page.locator('.imp-results button.pick[data-artist="777"]');
+  await expect(pick).toHaveText("試験*27");
+  await pick.click();
+  await expect(page.locator(".artist-head")).toContainText("試験*27의 곡");
+  await expect(page.locator('.imp-results button.pick[data-song="424242"]')).toBeVisible();
+  await expect(page).toHaveURL(/mode=p.*artist=777/);
+  await page.getByRole("button", { name: "최신순" }).click();
+  await expect(page.getByRole("button", { name: "최신순" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/sort=new/);
+  await page.getByRole("button", { name: "다른 P 고르기" }).click();
+  await expect(pick).toBeVisible();
+});

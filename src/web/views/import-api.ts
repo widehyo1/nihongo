@@ -84,11 +84,22 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
   return out as T;
 }
 
+/** P(아티스트) 검색 결과 */
+export type ArtistOut = { id: number; name: string; artistType: string; additionalNames: string; url: string };
+
 export const importApi = {
-  search: (q: string, opts: { all?: boolean; start?: number; max?: number } = {}) =>
+  /** 제목 검색(q) 또는 P의 곡(artist, sort) */
+  search: (q: string, opts: { all?: boolean; start?: number; max?: number; artist?: number; sort?: "popular" | "new" } = {}) =>
     call<{ items: SongOut[]; totalCount: number }>(
-      `/api/import/search?${new URLSearchParams({ q, types: opts.all ? "all" : "Original", start: String(opts.start ?? 0), max: String(opts.max ?? 20) })}`,
+      `/api/import/search?${new URLSearchParams({
+        q,
+        types: opts.all ? "all" : "Original",
+        start: String(opts.start ?? 0),
+        max: String(opts.max ?? 20),
+        ...(opts.artist !== undefined ? { artist: String(opts.artist), sort: opts.sort ?? "popular" } : {}),
+      })}`,
     ),
+  artists: (q: string) => call<{ items: ArtistOut[] }>(`/api/import/artists?q=${encodeURIComponent(q)}`),
   preview: (songId: number) => call<VocaPreview>(`/api/import/preview?song=${songId}`),
   fandomSearch: (q: string) => call<{ items: (FandomPage & { imported: string | null })[] }>(`/api/import/fandom/search?q=${encodeURIComponent(q)}`),
   fandomPreview: (title: string) => call<FandomPreview>(`/api/import/fandom/preview?title=${encodeURIComponent(title)}`),

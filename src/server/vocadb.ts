@@ -142,10 +142,32 @@ export type SearchOptions = {
   songTypes?: string;
   maxResults?: number;
   start?: number;
+  /** 이 아티스트(P)의 곡만. 있으면 검색어 없이도 찾는다 */
+  artistId?: number;
+  /** VocaDB 정렬: RatingScore(인기), PublishDate(최신), Name 등. 기본은 VocaDB 기본값 */
+  sort?: string;
 };
 
+/** P(아티스트) 검색 결과 */
+export type VocaArtist = { id: number; name: string; artistType: string; additionalNames: string; url: string };
+
+/** P 검색에서 묻는 아티스트 종류. 노래하는 쪽(Vocalist 등)은 뺀다 */
+const PRODUCER_TYPES = "Producer,Circle,OtherGroup,Band,CoverArtist";
+
+/** 'deco27' → 'deco 27': 실제 이름(DECO*27)의 기호를 모를 때 글자·숫자 경계로 나눠 단어로 찾는다 */
+export function artistQueryWords(q: string): string {
+  return q
+    .replace(/([\p{L}])(\p{N})/gu, "$1 $2")
+    .replace(/(\p{N})([\p{L}])/gu, "$1 $2")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
 export type VocaDbClient = {
+  /** 곡 검색. 제목 검색이거나(query), 아티스트의 곡(opts.artistId) */
   searchSongs(query: string, opts?: SearchOptions): Promise<{ items: VocaSong[]; totalCount: number }>;
+  /** P(아티스트) 검색. 팔로워 순. 없으면 글자·숫자 경계를 띄워 단어로 한 번 더 */
+  searchArtists(query: string, opts?: { maxResults?: number }): Promise<VocaArtist[]>;
   getSong(id: number): Promise<VocaSong>;
   /** 곡의 일본어 원문 가사. 없으면 originalVersionId를 따라 최대 maxDepth번 원곡으로 간다. */
   findJapaneseLyrics(id: number, maxDepth?: number): Promise<JapaneseLyricsResult>;
@@ -186,15 +208,16 @@ export function createVocaDbClient(opts: VocaDbClientOptions = {}): VocaDbClient
   return {
     async searchSongs(query, so = {}) {
       const q = query.trim();
-      if (q === "") return { items: [], totalCount: 0 };
+      if (q === "" && so.artistId === undefined) return { items: [], totalCount: 0 };
       const params: Record<string, string> = {
-        query: q,
+        ...(q !== "" ? { query: q, nameMatchMode: "Auto" } : {}),
         ...songFields,
-        nameMatchMode: "Auto",
         maxResults: String(Math.min(Math.max(so.maxResults ?? 20, 1), 50)),
         start: String(Math.max(so.start ?? 0, 0)),
         getTotalCount: "true",
       };
+      if (so.artistId !== undefined) params["artistId[]"] = String(so.artistId);
+      if (so.sort) params.sort = so.sort;
       const types = so.songTypes ?? "Original";
       if (types !== "") params.songTypes = types;
       const body = await getJson("/api/songs", params);
@@ -202,6 +225,31 @@ export function createVocaDbClient(opts: VocaDbClientOptions = {}): VocaDbClient
       const items = body.items.map(parseSong).filter((s): s is VocaSong => s !== null);
       const total = typeof body.totalCount === "number" ? body.totalCount : items.length;
       return { items, totalCount: total };
+    },
+
+    async searchArtists(query, ao = {}) {
+      const q = query.trim();
+      if (q === "") return [];
+      const ask = async (query: string, nameMatchMode: string) => {
+        const body = await getJson("/api/artists", {
+          query,
+          nameMatchMode,
+          artistTypes: PRODUCER_TYPES,
+          sort: "FollowerCount",
+          fields: "AdditionalNames",
+          maxResults: String(Math.min(Math.max(ao.maxResults ?? 10, 1), 50)),
+        });
+        if (!isObj(body) || !Array.isArray(body.items)) throw new VocaDbError("VocaDB 아티스트 응답 모양이 다릅니다");
+        return body.items.filter(isObj).flatMap((a): VocaArtist[] => {
+          const id = posInt(a.id);
+          if (id === undefined) return [];
+          return [{ id, name: str(a.name), artistType: str(a.artistType), additionalNames: str(a.additionalNames), url: `${base}/Ar/${id}` }];
+        });
+      };
+      const first = await ask(q, "Auto");
+      if (first.length > 0) return first;
+      const words = artistQueryWords(q);
+      return words !== "" && words !== q ? ask(words, "Words") : [];
     },
 
     getSong,
