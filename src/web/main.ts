@@ -1,4 +1,7 @@
-/** 해시 라우터: #/ 목록, #/practice/<id>?mode=free|test 연습, #/kana 가나 입력표. */
+/**
+ * 해시 라우터: #/ 서재, #/practice/<id>?mode=free|test 연습, #/reading/<id>?line=N 읽기 고치기, #/kana 가나 입력표,
+ * #/import 가져오기, #/vocab 단어장, #/kanji 한자, #/study?deck= 학습, #/settings 설정.
+ */
 import "./style.css";
 import { esc } from "./dom.ts";
 import { showKana } from "./kana.ts";
@@ -6,14 +9,51 @@ import { showList } from "./list.ts";
 import { showPractice } from "./practice.ts";
 import { showReading } from "./reading.ts";
 import { showSettings } from "./settings.ts";
+import { DICT_ADD_VOCAB } from "./dictPanel.ts";
+import { handleAddVocab } from "./vocab-api.ts";
+import { show as showImport } from "./views/import.ts";
+import { show as showKanji } from "./views/kanji.ts";
+import { show as showStudy } from "./views/study.ts";
+import { show as showVocab } from "./views/vocab.ts";
 
 const root = document.querySelector<HTMLElement>("#app")!;
+
+/** 위쪽 고정 메뉴 (docs/06 §3). 연습 화면에서는 숨긴다. */
+const nav = document.createElement("nav");
+nav.className = "topnav";
+nav.innerHTML = [
+  ["#/", "서재"],
+  ["#/import", "가져오기"],
+  ["#/vocab", "단어장"],
+  ["#/kanji", "한자"],
+  ["#/settings", "설정"],
+]
+  .map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`)
+  .join("");
+root.before(nav);
+function updateNav(hash: string) {
+  nav.hidden = hash.startsWith("#/practice/");
+  const cur = "#/" + (hash.slice(2).split(/[/?]/)[0] ?? "");
+  nav.querySelectorAll("a").forEach((a) => a.classList.toggle("active", a.dataset.nav === (cur === "#/" ? "#/" : cur)));
+}
+
+/** "#/name/rest?query" → 이름·나머지·쿼리 */
+function splitHash(hash: string): { name: string; rest: string; query: URLSearchParams } {
+  const [path, q] = hash.slice(2).split("?", 2) as [string, string | undefined];
+  const [name, ...rest] = path.split("/");
+  return { name: name ?? "", rest: decodeURIComponent(rest.join("/")), query: new URLSearchParams(q ?? "") };
+}
 let cleanup: () => void = () => {};
+
+// 어느 화면에서 연 사전 패널이든 [단어장에 넣기]를 받는다(한자 카드 등). 화면이 먼저 받았으면 handleAddVocab이 건너뛴다.
+document.addEventListener(DICT_ADD_VOCAB, (e) => void handleAddVocab(e));
 
 async function route() {
   cleanup();
   cleanup = () => {};
   const hash = location.hash || "#/";
+  updateNav(hash);
+  const h = splitHash(hash);
   const m = /^#\/practice\/([^?]+)(?:\?(.*))?$/.exec(hash);
   try {
     if (m) {
@@ -28,6 +68,14 @@ async function route() {
       const r = /^#\/reading\/([^?]+)(?:\?line=(\d+))?$/.exec(hash);
       if (!r) throw new Error("잘못된 주소");
       cleanup = await showReading(root, decodeURIComponent(r[1]!), Number(r[2] ?? 0));
+    } else if (h.name === "import") {
+      cleanup = await showImport(root, h.query, h.rest);
+    } else if (h.name === "vocab") {
+      cleanup = await showVocab(root, h.query, h.rest);
+    } else if (h.name === "kanji") {
+      cleanup = await showKanji(root, h.query, h.rest);
+    } else if (h.name === "study") {
+      cleanup = await showStudy(root, h.query, h.rest);
     } else if (hash === "#/kana") {
       cleanup = await showKana(root);
     } else if (hash === "#/settings") {

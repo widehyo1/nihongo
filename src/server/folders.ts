@@ -209,6 +209,11 @@ export async function relinkRecords(root: string, dataDir: string): Promise<{ fr
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw e;
   }
+  return relinkTexts(dataDir, texts);
+}
+
+/** 이미 sha1을 구한 글 목록으로 잇는다(GET /api/texts가 scanTexts 결과로 부른다). 훅도 부른다 */
+export async function relinkTexts(dataDir: string, texts: { id: string; sha1?: string }[]): Promise<{ from: string; to: string }[]> {
   const pairs = await relinkMovedTexts(dataDir, texts);
   if (pairs.length > 0) {
     const m = new Map(pairs.map((p) => [p.from, p.to]));

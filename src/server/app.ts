@@ -1,6 +1,7 @@
 /** HTTP API (docs/03 §6). 개발 시에는 Vite 미들웨어로, 운영 시에는 main.ts가 띄운다. */
 import { Hono } from "hono";
 import { type Config, ConfigError, configPath, resolvedPaths, saveConfig, validatePatch } from "./config.ts";
+import { FolderConflictError, relinkTexts } from "./folders.ts";
 import { NotFoundError, PathError, readText, scanTexts } from "./library.ts";
 import { type ReadingProvider, kuromojiProvider } from "./reading.ts";
 import { ValidationError, appendResult, readSummaries, validateResult } from "./store.ts";
@@ -9,7 +10,7 @@ import { linesForClient, saveEdits, upsertEdit, validateReading } from "./readin
 import type { ExtContext } from "./ext/context.ts";
 import { register as registerDict } from "./ext/dict.ts";
 import { register as registerFolders } from "./ext/folders.ts";
-import { register as registerImporter } from "./ext/importer.ts";
+import { type ImporterDeps, createImporter, register as registerImporter } from "./ext/importer.ts";
 import { register as registerStudy } from "./ext/study.ts";
 import { register as registerVocab } from "./ext/vocab.ts";
 import { register as registerWords } from "./ext/words.ts";
@@ -19,7 +20,8 @@ export class ConflictError extends Error {}
 export function createApp(
   initial: Config,
   getProvider: () => Promise<ReadingProvider> = kuromojiProvider,
-  opts: { configPath?: string } = {},
+  /** importer: 가져오기 API의 VocaDB·Fandom 클라이언트 주입(e2e는 가짜 fetch, tests/e2e/fake-net.ts) */
+  opts: { configPath?: string; importer?: ImporterDeps } = {},
 ): Hono {
   const app = new Hono();
   // API 응답은 브라우저가 저장하지 않게 한다(목록·기록이 늘 최신이어야 한다).
@@ -35,7 +37,7 @@ export function createApp(
       return c.json({ error: err.message }, 400);
     }
     if (err instanceof NotFoundError) return c.json({ error: `없음: ${err.message}` }, 404);
-    if (err instanceof ConflictError) return c.json({ error: err.message }, 409);
+    if (err instanceof ConflictError || err instanceof FolderConflictError) return c.json({ error: err.message }, 409);
     console.error(err);
     return c.json({ error: "서버 오류" }, 500);
   });
@@ -79,6 +81,8 @@ export function createApp(
       if ((e as NodeJS.ErrnoException).code === "ENOENT") return c.json([]);
       throw e;
     }
+    // Finder로 옮긴 글의 기록을 sha1로 잇는다(T2). scanTexts가 이미 sha1을 구했으므로 다시 읽지 않는다.
+    await relinkTexts(paths.dataDir, texts);
     const sums = await readSummaries(paths.dataDir);
     return c.json(
       texts.map((t) => {
@@ -146,7 +150,8 @@ export function createApp(
 
   // 확장 모듈 (docs/06 §10). 접두어가 서로 달라 순서는 상관없다.
   const ext: ExtContext = { paths: () => paths, getProvider };
-  for (const reg of [registerFolders, registerImporter, registerWords, registerDict, registerVocab, registerStudy]) reg(app, ext);
+  const importer = opts.importer ? createImporter(opts.importer) : registerImporter;
+  for (const reg of [registerFolders, importer, registerWords, registerDict, registerVocab, registerStudy]) reg(app, ext);
 
   return app;
 }

@@ -1,5 +1,5 @@
 {
-  "textsDir": "tests/fixtures/texts",
+  "textsDir": ".e2e-run/texts",
   "dataDir": ".e2e-run/data",
   "port": 5174
 }

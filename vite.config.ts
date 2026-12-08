@@ -9,7 +9,9 @@ function apiPlugin(): Plugin {
   return {
     name: "nihongo-api",
     async configureServer(server) {
-      const listener = getRequestListener(createApp(await loadConfig()).fetch);
+      // e2e(playwright.config.ts)는 NIHONGO_FAKE_NET=1로 외부 서비스(VocaDB·Fandom)를 가짜로 바꾼다
+      const importer = process.env.NIHONGO_FAKE_NET === "1" ? (await import("./tests/e2e/fake-net.ts")).importerDeps() : undefined;
+      const listener = getRequestListener(createApp(await loadConfig(), undefined, { importer }).fetch);
       server.middlewares.use((req, res, next) => {
         if (req.url?.startsWith("/api/")) void listener(req, res);
         else next();

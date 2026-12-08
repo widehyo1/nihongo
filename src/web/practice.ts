@@ -2,15 +2,20 @@
  * 연습 화면 (원본 01 §3 / docs/02 §5.2 / docs/03 M4, M5).
  * 원문 줄과 입력 줄의 쌍을 쪽당 linesPerPage개 보여 주고, 정확도·타/분 게이지와 쪽, 경과 시간을 표시한다.
  * 끝나거나 Esc로 그만두면 결과를 보여 주고 기록을 저장한다.
+ * 결과 화면에서 틀린 글자가 든 단어를 사전 패널로 열거나 단어장에 넣는다(docs/06 §5.3, T19). 연습 중에는 사전을 열지 않는다(06 §9-1).
  */
 import { type InputMode, type Mode, type Session, createSession, dispatch, snapshot } from "../core/session.ts";
 import { summarize } from "../core/summary.ts";
 import { type Segment, buildTargetIme } from "../core/text.ts";
 import { api } from "./api.ts";
+import { DICT_ADD_VOCAB, type DictPanel, createDictPanel } from "./dictPanel.ts";
 import { esc, fmtTime, preferredInput, readingHref } from "./dom.ts";
 import { createKanaPanel } from "./kana.ts";
 import { canvasMeasure, layoutLines } from "./layout.ts";
+import { missedPlaces, missedWords } from "./missed.ts";
 import { type ResultView, renderResult } from "./result.ts";
+import { typedHtml } from "./typed.ts";
+import { handleAddVocab, toast, vocabApi } from "./vocab-api.ts";
 
 /** 입력 줄 글꼴 비율(style.css의 .typed font-size와 맞춘다). 읽기 폭이 입력 줄에 들어가도록 줄 나누기에 쓴다. */
 const INPUT_SCALE = 0.8;
@@ -19,18 +24,6 @@ function srcHtml(segs: Segment[]): string {
   return segs
     .map((s) => (s.ruby ? `<ruby>${esc(s.surface)}<rt>${esc(s.reading)}</rt></ruby>` : esc(s.surface)))
     .join("");
-}
-
-function typedHtml(typed: readonly string[], states: readonly number[], pending: string | null): string {
-  let html = typed.map((ch, i) => `<span class="s${states[i] ?? 2}">${esc(ch)}</span>`).join("");
-  if (pending !== null) {
-    if (pending !== "") {
-      const ok = (states[typed.length] ?? 2) !== 2;
-      html += `<span class="pending ${ok ? "ok" : "bad"}">${esc(pending)}</span>`;
-    }
-    html += `<span class="caret"></span>`;
-  }
-  return html;
 }
 
 export async function showPractice(
@@ -165,6 +158,7 @@ export async function showPractice(
       return;
     }
     showResult();
+    void loadMissed();
     try {
       await api.postResult({
         ts: new Date().toISOString(),
@@ -189,6 +183,56 @@ export async function showPractice(
     }
     showResult();
   }
+
+  /** 틀린 글자가 든 단어(T19)를 찾아 결과에 더한다 */
+  async function loadMissed() {
+    const places = missedPlaces(session, (di) => positionOf(di).line, (line) => text.lines[line]?.segments ?? []);
+    if (!places.length || !result) return;
+    result.missed = "loading";
+    showResult();
+    const words = await missedWords(id, places);
+    if (!result) return;
+    result.missed = words;
+    showResult();
+  }
+
+  /** 결과 화면의 사전 패널. 처음 누를 때 만든다 */
+  let dict: DictPanel | null = null;
+  const added = new Set<string>();
+  const lineText = (line: number) => (text.lines[line]?.segments ?? []).map((s) => s.surface).join("");
+  function markAdded(key: string) {
+    added.add(key);
+    if (result) result.added = added;
+    showResult();
+  }
+  overlay.addEventListener("click", async (e) => {
+    const btn = (e.target as Element).closest<HTMLButtonElement>(".missed-dict, .missed-add");
+    if (!btn || !result || !Array.isArray(result.missed)) return;
+    const w = result.missed[Number(btn.dataset.i)];
+    if (!w) return;
+    const context = { textId: id, line: w.line, text: lineText(w.line) };
+    if (btn.classList.contains("missed-dict")) {
+      if (!dict) {
+        dict = createDictPanel();
+        dict.el.addEventListener(DICT_ADD_VOCAB, async (ev) => {
+          const word = await handleAddVocab(ev);
+          if (word) markAdded(word.key);
+        });
+        document.body.append(dict.el);
+      }
+      dict.open(w.word, context, w.reading);
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const out = await vocabApi.add({ key: w.key, context });
+      toast(out.created ? `단어장에 넣었습니다: ${out.word.word}` : `이미 단어장에 있습니다: ${out.word.word}`);
+      markAdded(w.key);
+    } catch (err) {
+      btn.disabled = false;
+      toast(`단어장에 넣지 못했습니다: ${(err as Error).message}`, true);
+    }
+  });
 
   function render() {
     const snap = renderStatus(performance.now());
@@ -262,6 +306,8 @@ export async function showPractice(
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // 결과 화면의 사전 패널 안 키(찾기 칸 입력 등)는 패널 몫이다
+    if (dict?.isOpen() && dict.el.contains(e.target as Node)) return;
     // 가나 입력표 열기·닫기: Tab(또는 F1. Mac은 fn+F1). 연습 상태(시간 포함)는 건드리지 않는다.
     // IME 조합 중의 Tab은 IME 몫이라 열지 않는다.
     if (e.key === "F1" || (e.key === "Tab" && !e.shiftKey && !e.isComposing && !composing)) {
@@ -356,5 +402,6 @@ export async function showPractice(
   return () => {
     clearInterval(timer);
     window.removeEventListener("keydown", onKey);
+    dict?.el.remove();
   };
 }

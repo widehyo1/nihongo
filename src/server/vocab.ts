@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { toHiragana } from "../core/kana.ts";
 import { type Card, isDue, makeKey, parseKey } from "../core/srs.ts";
 import { addCards, getCards } from "./cards.ts";
+import { type IdMap, onTextIdsMoved } from "./folders.ts";
 import { type LoadedText, readText, scanTexts } from "./library.ts";
 import type { ReadingProvider } from "./reading.ts";
 import { ValidationError } from "./store.ts";
@@ -232,6 +233,31 @@ export function removeWord(dataDir: string, key: string): Promise<boolean> {
     return true;
   });
 }
+
+/**
+ * 글을 옮겼을 때 문맥의 글 id를 바꾼다(T2 훅, docs/06 §5.2). 바꾼 문맥 수를 돌려준다.
+ * 앱 안 이동(폴더 API)과 Finder 이동 잇기(기록 sha1 짝짓기) 때 folders.ts가 부른다.
+ */
+export function rewriteContextIds(dataDir: string, map: IdMap): Promise<number> {
+  return serial(dataDir, async () => {
+    const words = await loadWords(dataDir);
+    let n = 0;
+    for (const w of Object.values(words)) {
+      for (const c of w.contexts) {
+        const to = map(c.textId);
+        if (to !== undefined && to !== c.textId) {
+          c.textId = to;
+          n++;
+        }
+      }
+    }
+    if (n > 0) await saveWords(dataDir, words);
+    return n;
+  });
+}
+onTextIdsMoved(async (dataDir, map) => {
+  await rewriteContextIds(dataDir, map);
+});
 
 /** 뜻·태그를 바꾼다. tags는 통째로 바꾼다. 없는 단어면 null */
 export function updateWord(dataDir: string, key: string, patch: VocabPatch): Promise<VocabWord | null> {

@@ -116,9 +116,10 @@ npm run import:kanji -- "<상용한자.zip>" "<jmdict-eng-common.json>"
 `dataDir` 아래에 둔다(기존 `results.jsonl`과 같은 방식).
 
 ```
-<dataDir>/dict/kanji.json, words.json      변환 결과 (§2.4)
+<dataDir>/dict/dict.sqlite                  변환 결과 (§2.4, 06 T9: kanji·entries 표)
 <dataDir>/study/cards.json                 항목별 상태 {key: {due, interval, ease, reps, lapses, last}}
 <dataDir>/study/reviews.jsonl              답할 때마다 한 줄 {ts, key, result, ms, typed}
+                                          카드를 넣거나 태그를 더할 때도 한 줄 {ts, op:"add", key, tags?} (답한 적 없는 카드도 로그로 복구된다. 답 기록만 볼 때는 op가 있는 줄을 건너뛴다)
 ```
 
 - `cards.json`은 `reviews.jsonl`로 다시 만들 수 있다. 손상되면 로그로 복구한다.

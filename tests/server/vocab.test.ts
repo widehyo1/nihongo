@@ -173,3 +173,35 @@ describe("/api/vocab", () => {
     expect((await post(`/api/vocab?key=${encodeURIComponent("無い|ない")}`, { meaning: "x" }, "PATCH")).status).toBe(404);
   });
 });
+
+describe("글 옮기기와 문맥 (T19, T2 훅)", () => {
+  it("앱 안에서 옮기면 문맥의 글 id가 바뀌고, Finder로 옮긴 글은 GET /api/texts가 이어 준다", async () => {
+    const d = await mkdtemp(join(tmpdir(), "nihongo-vocab-move-"));
+    const td = join(d, "texts");
+    const dd = join(d, "data");
+    await mkdir(join(td, "x"), { recursive: true });
+    await writeFile(join(td, "m.txt"), "メロスは激怒した。\n");
+    const a = createApp({ ...DEFAULT_CONFIG, textsDir: td, dataDir: dd });
+    const send = (path: string, body: unknown) =>
+      a.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    await addWord(dd, { key: "激怒|げきど", context: { textId: "m.txt", line: 0, text: "メロスは激怒した。" } }, { lookupMeaning: () => "" });
+
+    expect((await send("/api/folders/move", { kind: "text", from: "m.txt", to: "x/m.txt" })).status).toBe(200);
+    expect((await listWords(dd))[0]!.contexts.map((c) => c.textId)).toEqual(["x/m.txt"]);
+
+    // Finder 이동: 기록(results.jsonl)이 있는 글을 파일 시스템에서 직접 옮긴다
+    const sha1 = ((await (await a.request("/api/texts")).json()) as { id: string; sha1: string }[])[0]!.sha1;
+    expect(
+      (await send("/api/results", {
+        ts: "2026-12-08T00:00:00Z", text: "x/m.txt", text_sha1: sha1, mode: "free", input: "romaji", from_line: 0, next_line: 0,
+        completed: true, elapsed_ms: 1000, kpm: 100, cpm: 50, accuracy: 100, lines_done: 1, typos: {},
+      })).status,
+    ).toBe(201);
+    const { rename } = await import("node:fs/promises");
+    await rename(join(td, "x", "m.txt"), join(td, "n.txt"));
+    const list = (await (await a.request("/api/texts")).json()) as { id: string; plays?: number }[];
+    expect(list).toEqual([expect.objectContaining({ id: "n.txt", plays: 1 })]);
+    expect((await listWords(dd))[0]!.contexts.map((c) => c.textId)).toEqual(["n.txt"]);
+    await rm(d, { recursive: true, force: true });
+  });
+});

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // 이 파일의 테스트는 설정을 바꾸므로 끝날 때마다 되돌린다(.e2e-run/config.json).
 test.afterEach(async ({ request }) => {
   const res = await request.put("/api/config", {
-    data: { textsDir: "tests/fixtures/texts", linesPerPage: 5, resultPerPage: false, autoAdvance: false, enterOnly: true, testSeconds: 300 },
+    data: { textsDir: ".e2e-run/texts", linesPerPage: 5, resultPerPage: false, autoAdvance: false, enterOnly: true, testSeconds: 300 },
   });
   expect(res.ok()).toBe(true);
 });

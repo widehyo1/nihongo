@@ -22,6 +22,7 @@ import { readText } from "../library.ts";
 import { ValidationError } from "../store.ts";
 import { isContentPos, loadIndex } from "../wordIndex.ts";
 import type { ExtContext, Register } from "./context.ts";
+import { vocabCardKeys } from "../vocab.ts";
 
 export { addCards, due, getCards, readReviews, review } from "../cards.ts";
 
@@ -171,7 +172,11 @@ export const decks: Record<string, Deck> = {
   /** 태그가 붙은 카드 중 시기가 된 것. 'tag:vocab' */
   tag: ({ arg, n, now, dataDir }) => due(dataDir, { n, now, filter: (c) => c.tags?.includes(arg) ?? false }),
   /** 단어장 카드(태그 'vocab', T17) 중 시기가 된 것 */
-  vocab: ({ n, now, dataDir }) => due(dataDir, { n, now, filter: (c) => c.tags?.includes("vocab") ?? false }),
+  // 단어를 빼도 카드 태그는 남으므로 지금 단어장에 있는 단어의 카드로 좁힌다
+  vocab: async ({ n, now, dataDir }) => {
+    const keys = await vocabCardKeys(dataDir);
+    return due(dataDir, { n, now, filter: (c) => (c.tags?.includes("vocab") ?? false) && keys.has(c.key) });
+  },
   missed: missedDeck,
   text: textDeck,
   /** 태그는 급수 수로 맞춘다(준2급 → 'kanken:2.5') */

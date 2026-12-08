@@ -1,6 +1,7 @@
 /** 결과 화면 (docs/02 §5.3, docs/03 M5). */
 import { type Summary, topTypos } from "../core/summary.ts";
 import { esc, fmtTime } from "./dom.ts";
+import type { MissedWord } from "./missed.ts";
 
 export type ResultView = {
   title: string;
@@ -9,7 +10,28 @@ export type ResultView = {
   prevBestKpm?: number;
   saved: "saving" | "saved" | "skipped" | { error: string };
   readingHref?: string;
+  /** 틀린 글자가 든 단어(T19). 누르면 사전 패널, [단어장]은 단어장에 넣기. "loading"이면 찾는 중 */
+  missed?: MissedWord[] | "loading";
+  /** 이미 단어장에 넣은 단어 열쇠 */
+  added?: ReadonlySet<string>;
 };
+
+function missedHtml(v: ResultView): string {
+  if (!v.missed) return "";
+  if (v.missed === "loading") return `<h3>틀린 글자가 든 단어</h3><p><small>찾는 중…</small></p>`;
+  if (!v.missed.length) return "";
+  return `<h3>틀린 글자가 든 단어</h3>
+    <ul class="missed-words" data-testid="missed-words">${v.missed
+      .map((w, i) => {
+        const done = v.added?.has(w.key);
+        return `<li>
+          <button type="button" class="missed-dict" data-i="${i}" lang="ja" title="사전 패널">${esc(w.word)}</button>
+          <small lang="ja">${esc(w.reading)}</small>
+          <button type="button" class="missed-add" data-i="${i}" ${done ? "disabled" : ""}>${done ? "넣음" : "단어장"}</button>
+        </li>`;
+      })
+      .join("")}</ul>`;
+}
 
 export function renderResult(v: ResultView): string {
   const s = v.summary;
@@ -32,6 +54,7 @@ export function renderResult(v: ResultView): string {
         <dt>친 줄</dt><dd>${s.linesDone} / ${v.totalLines}</dd>
       </dl>
       ${typos.length ? `<h3>자주 틀린 글자</h3><ol class="typos">${typos.map(([c, n]) => `<li><b>${esc(c)}</b> ${n}</li>`).join("")}</ol>` : ""}
+      ${missedHtml(v)}
       <p class="saved"><small>${saved}</small></p>
       <p>Enter 또는 Esc: 목록 · R: 다시${v.readingHref ? ` · <a href="${v.readingHref}">읽기 고치기</a>` : ""}</p>
     </div>`;

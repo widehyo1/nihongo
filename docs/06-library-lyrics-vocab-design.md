@@ -107,7 +107,7 @@
 | 글별 읽기 편집 | `dataDir/reading-edits/` (지금) | |
 | 사용자 읽기 사전 | `dataDir/user-readings.json` | `{표기: 읽기}`. 자동 읽기(kuromoji)보다 먼저 적용 |
 | 사전 자료 | `dataDir/dict/*.sqlite` | Node 24의 `node:sqlite`로 의존성 없이. 05의 상용한자 자료도 여기로 |
-| 단어장 | `dataDir/vocab/words.json`, `reviews.jsonl` | 05의 `study/`와 합친다(카드 형식 공유) |
+| 단어장 | `dataDir/vocab/words.json` | 복습 카드와 기록은 05의 `dataDir/study/`(`cards.json`, `reviews.jsonl`)를 함께 쓴다. `vocab/`에는 `words.json`만 있다 |
 
 ### 5.2 공통 열쇠
 
@@ -128,6 +128,7 @@
 | 단어장 | 문장 누르기 | 그 글 읽기 화면의 그 줄 |
 | 단어장 | 복습 | 학습 화면 (05) |
 | 서재의 글 | 예습 | 그 글의 단어·한자 덱 (05 `text:`) |
+| 읽기 다듬기 | 고른 범위의 한자 | 한자 카드 (`#/kanji/<字>`) |
 
 ## 6. 사전 자료 (2026-12-08 확인)
 
@@ -243,3 +244,43 @@ T16 ─┬─ T17
 - **바로 시작할 수 있는 것**(선행 없음): T1, T4, T5, T6, T9, T10, T11, T16.
 - **가장 긴 경로**: T9 → T13 → T14 → T19 (그리고 T16 → T17·T18 → T19). 사전 자료(T9)가 사전·단어장·학습·한자 화면 넷을 막으므로 먼저 한다.
 - **독립 묶음**: 서재·가져오기(T1~T8, T20)는 사전·단어장(T9~T19)과 서로 막지 않는다. 두 줄로 나눠 진행할 수 있다. 둘이 만나는 곳은 T19(서재의 "예습")뿐이다.
+
+### 10.1 진행 상태 (2026-12-08, 통합 확인)
+
+| ID | 상태 | 한 일 · 남은 일 |
+|---|---|---|
+| T1 | 완료 | `/api/folders` 트리·만들기·옮기기·휴지통(`dataDir/trash/`). 휴지통에서 되살리는 API는 없다(Finder로 되살리면 기록이 이어진다) |
+| T2 | 완료 | 앱 안 이동은 기록 id를 다시 쓴다. Finder 이동은 `GET /api/texts`·`GET /api/folders`가 sha1로 잇는다. 단어장 문맥도 훅(`onTextIdsMoved`)으로 함께 바뀐다. 남은 일: 기록(`results.jsonl`)이 없는 글을 Finder로 옮기면 단어장 문맥의 글 id는 잇지 못한다 |
+| T3 | 완료 | 서재 폴더 트리, 최근·이어서 칠 글, 끌어서 옮기기, 이름 바꾸기, 휴지통 |
+| T4 | 완료 | `meta/<sha1>.json`. 남은 일: Finder·편집기로 본문을 고치면 sha1이 바뀌어 메타와의 연결이 끊긴다 |
+| T5 | 완료 | VocaDB 검색·곡 조회·원곡 따라가기(fetch 주입) |
+| T6 | 완료 | 괄호 읽기 → `＜＞`, 빈 줄 정리, `×N` 펼치기(옵션) |
+| T7 | 완료 | 가져오기 API(검색·미리보기·저장, 409). 남은 일: 검색마다 서재 전체를 해시한다(서재가 아주 크면 느릴 수 있다) |
+| T8 | 완료 | 가져오기 화면, 서재 검색창 |
+| T9 | 완료 | `npm run import:dict`, `dict/dict.sqlite`. 실제 사전은 사람이 가져와야 한다(§10.2) |
+| T10 | 완료 | 단어 색인 `index/<sha1>.json`, `/api/words*`. 색인은 처음 단어 API를 부를 때 만든다 |
+| T11 | 완료 | 사용자 읽기 사전, 읽기 캐시 열쇠에 사전 해시 |
+| T12 | 완료 | 같은 단어 한 번에 고치기, 다른 글에도 적용 |
+| T13 | 완료 | `/api/dict/*`, `/api/kanji`, 사전 없음 503 안내 |
+| T14 | 부분 | 사전 패널(뜻 탭, 훈음 보완, 이어 찾기, 외부 링크, 출처, 단어장에 넣기). 남은 일: 가나 입력표와 한 패널 안 탭으로 합치기(지금은 같은 자리의 별도 패널), 뜻풀이 하나를 골라 단어장 뜻으로 넣기(지금은 사전 첫 뜻을 넣고 단어 화면에서 고친다), 연습 시작 전 화면에서 열기 |
+| T15 | 완료 | `#/kanji` 격자(오늘 복습 수, 급수·학년 배우기 링크), `#/kanji/<字>` 카드 |
+| T16 | 완료 | `srs.ts`, `study/cards.json` + `reviews.jsonl`(카드 넣기 줄 `{ts, op:"add", key, tags?}` 포함) |
+| T17 | 완료 | 단어장 저장·API·화면, 읽기 화면 밑줄. 단어를 빼면 vocab 덱에서도 빠진다(카드와 기록은 남는다) |
+| T18 | 완료 | 학습 화면, 덱 due·tag·vocab·missed·text·kanken·grade |
+| T19 | 완료 | 연습 결과의 "틀린 글자가 든 단어" → 사전 패널·단어장, 서재 글마다 "예습"(`#/study?deck=text:<id>`), 읽기 화면에서 고른 한자 → 한자 카드, 단어장 문장 → 읽기 화면 그 줄(표시), 어느 화면의 사전 패널이든 단어장에 넣기 |
+| T20 | 완료 | Fandom(REST `search/title`·`page`), 붙여넣기 탭 |
+
+시험: `npm run typecheck`, `npx vitest run`(서버·코어), `npx playwright test`(서재·가져오기·사전 패널·단어장·학습·연습 결과 포함). e2e는 `tests/fixtures/texts`를 `.e2e-run/texts`로 복사해 쓰고, fixture 사전을 `.e2e-run/data`에 가져오며, VocaDB·Fandom은 가짜(`tests/e2e/fake-net.ts`, `NIHONGO_FAKE_NET=1`)를 쓴다.
+
+### 10.2 사람이 할 일
+
+1. **실제 사전 가져오기** (한 번, 수 분). 상용한자 zip은 직접 받아 둔다(05 §2.1).
+   ```sh
+   npm run import:dict -- --download all --kanji "일본상용한자 2136자 Ver 2.01 20200729.zip"
+   ```
+   - `--download all`은 kaikki 일일·일한 JSONL과 JMdict(`jmdict-eng-common-*.json.zip`, GitHub releases/latest)를 `$TMPDIR/nihongo-dict`에 받는다. 받은 파일이 있으면 `--ja <파일> --ko <파일> --jmdict <파일>`로 바로 넣는다.
+   - 결과는 설정의 `dataDir/dict/dict.sqlite`다. 다른 곳에 두려면 `--data-dir <폴더>`. 하나만 다시 가져올 때는 그 옵션만 준다(`--refresh`는 다시 내려받기).
+   - Node 24(`.nvmrc`/`engines`)로 실행한다. `node:sqlite`의 ExperimentalWarning은 무시해도 된다.
+2. 가져온 뒤 앱에서 확인: 읽기 화면에서 단어를 고르고 `Alt+D`(사전 패널), `#/kanji`(격자), 서재 글의 "예습".
+3. 가사 가져오기는 실제 VocaDB·Fandom에 접속한다. 개인 연습용으로만 쓴다(04 §3).
+

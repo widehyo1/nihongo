@@ -11,6 +11,7 @@ import { closeDicts, importDict } from "../../src/server/dict/index.ts";
 import type { ExtContext } from "../../src/server/ext/context.ts";
 import { NEW_PER_DAY, decks, parseKanken, resolveDeck, usualKpm } from "../../src/server/ext/study.ts";
 import { kuromojiProvider } from "../../src/server/reading.ts";
+import { addWord } from "../../src/server/vocab.ts";
 
 const FIX = join(import.meta.dirname, "../fixtures/dict");
 /** 서버 시간대의 낮 12시(하루 새 카드 집계가 날짜를 넘지 않게) */
@@ -94,9 +95,11 @@ describe("덱 (05 §3.2)", () => {
     expect(keys(await run("missed"))).toEqual(["hunum:家", "read:価格|かかく", "read:騒ぐ|さわぐ"]);
   });
 
-  it("vocab — 'vocab' 태그 카드 중 시기가 된 것", async () => {
-    await addCards(dataDir, [{ key: "read:激怒|げきど", tags: ["vocab"] }, { key: "hunum:家" }], NOON);
-    expect(keys(await run("vocab"))).toEqual(["read:激怒|げきど"]);
+  it("vocab — 단어장에 남은 단어의 'vocab' 태그 카드 중 시기가 된 것", async () => {
+    await addWord(dataDir, { key: "激怒|げきど" }, { now: NOON, lookupMeaning: () => "격노" });
+    // 단어장에서 뺀 단어의 카드는 태그가 남아도 덱에 나오지 않는다(T19)
+    await addCards(dataDir, [{ key: "read:騒ぐ|さわぐ", tags: ["vocab"] }, { key: "hunum:家" }], NOON);
+    expect(keys(await run("vocab")).sort()).toEqual(["meaning:激怒|げきど", "read:激怒|げきど", "write:激怒|げきど"]);
     expect(Object.keys(decks)).toEqual(expect.arrayContaining(["due", "tag", "vocab", "missed", "text", "kanken", "grade"]));
   });
 });

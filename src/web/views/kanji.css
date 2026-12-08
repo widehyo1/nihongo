@@ -1,6 +1,7 @@
 /* 한자 격자·카드 (docs/05 §3.2, T15) */
 .kanji-head { display: flex; align-items: baseline; gap: 16px; }
 .kanji-head .kanji-study { margin-left: auto; }
+.kanji-head .kanji-study + .kanji-study { margin-left: 12px; }
 .kanji-by, .kanji-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
 .kanji-by a, .kanji-tabs a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; background: var(--panel); }
 .kanji-by a[aria-current="true"], .kanji-tabs a[aria-current="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }

@@ -43,7 +43,7 @@
 | 이름 | 접속 결과 | 받는 방법 |
 |---|---|---|
 | 初音ミク Wiki (atwiki, `w.atwiki.jp/hmiku`) | 모든 페이지가 403. 자동 접근을 막는다 | 손으로 브라우저에서 복사 |
-| Vocaloid Lyrics Wiki (Fandom) | 페이지·`api.php`는 403/410/402로 막힘. **`rest.php`(MediaWiki REST API)는 200** | `GET /rest.php/v1/page/<제목>` → 위키 원문. 가사 표에 일본어 원문 열이 있다. 라이선스 CC BY-SA |
+| Vocaloid Lyrics Wiki (Fandom) | 페이지·`api.php`는 403/410/402로 막힘. **`rest.php`(MediaWiki REST API)는 200** | `GET /rest.php/v1/page/<제목>` → 위키 원문. 가사 표에 일본어 원문 열이 있다. 라이선스 CC BY-SA. 검색은 `search/title`(제목·넘겨주기 제목 앞부분, 로마자)만 쓸 수 있고 `search/page`(본문 검색)는 늘 빈 결과다. 일본어 제목으로는 찾히지 않는다 |
 | 歌ネット | 403 | 자동 수집 불가. 약관 원문도 읽지 못함 |
 | UtaTen | 200 | 약관: 비영리·개인 **열람**만 허용, 인쇄·복제·전재는 사전 허락 필요 |
 | J-Lyric.net | 200 | 약관: 상업 목적 이용(복제 포함) 금지. 개인 복제·자동 수집에 대한 명시 조항은 없음 |

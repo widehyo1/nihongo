@@ -66,6 +66,10 @@ small { color: var(--muted); }
 .result .best { color: var(--accent); font-weight: 700; }
 .result .typos { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 1.2em; margin: 4px 0; }
 .result .saved { margin-top: 12px; }
+.result .missed-words { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0; margin: 4px 0; max-width: 520px; }
+.result .missed-words li { display: inline-flex; align-items: baseline; gap: 4px; }
+.result .missed-dict { font-size: 1.1em; background: none; border: 0; border-bottom: 1px dashed var(--accent); padding: 0; cursor: pointer; color: inherit; }
+.result .missed-add { font-size: 0.8em; }
 
 /* M6: IME 모드 */
 .list .input-toggle { display: inline-flex; gap: 4px; align-items: center; font-size: 0.9em; }
@@ -78,7 +82,6 @@ small { color: var(--muted); }
 }
 
 /* M7: 설정, 검정 표시 */
-.list .settings-link { margin-left: auto; }
 .settings form { display: grid; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px; max-width: 760px; }
 .settings header { display: flex; align-items: baseline; gap: 16px; }
 .settings fieldset { border: none; padding: 0; margin: 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -91,6 +94,9 @@ small { color: var(--muted); }
 .reading .rlines { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 0; margin-bottom: 80px; }
 .reading .rline { display: flex; gap: 12px; padding: 4px 14px; font-size: 22px; line-height: 2.1; }
 .reading .rline.saved { background: var(--current); }
+.reading .rline.focus { box-shadow: inset 4px 0 0 var(--accent); }
+.reading .kanji-links a { margin: 0 2px; font-size: 1.15em; text-decoration: none; padding: 0 3px; border: 1px solid var(--line); border-radius: 4px; }
+.reading .kanji-links a:hover { border-color: var(--accent); }
 .reading .ln { color: var(--muted); font-size: 0.6em; min-width: 2.5em; text-align: right; }
 .reading .seg { cursor: pointer; border-radius: 3px; }
 .reading .seg:hover { outline: 1px solid var(--line); }
@@ -124,3 +130,8 @@ small { color: var(--muted); }
 .status .kana-toggle kbd { font: 0.75em ui-monospace, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; color: var(--muted); }
 .list .kana-link { font-size: 0.9em; }
 .update-note { position: fixed; left: 16px; bottom: 16px; z-index: 20; background: #fff3cd; border: 1px solid #e0c060; border-radius: 6px; padding: 8px 12px; }
+
+/* 위쪽 메뉴 (docs/06 §3) */
+.topnav { max-width: 1280px; margin: 0 auto; padding: 8px 16px 0; display: flex; gap: 4px; }
+.topnav a { padding: 6px 12px; border-radius: 6px 6px 0 0; text-decoration: none; color: var(--muted); }
+.topnav a.active { background: var(--panel); color: var(--accent); font-weight: 600; border: 1px solid var(--line); border-bottom-color: var(--panel); }

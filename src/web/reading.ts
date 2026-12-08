@@ -5,6 +5,8 @@
  * - 저장한 뒤 "이 글의 같은 단어 N곳도 고칠까요?"와 "다른 글에도 적용(사용자 읽기 사전에 저장)"을 묻는다 (docs/06 §4.3, T12).
  * - 단어를 고른 채 D 키(읽기 칸 안에서는 Alt+D) 또는 [사전] 버튼 → 사전 패널 (docs/06 §4.3, §5.3, T14).
  * - 사전 패널의 [단어장에 넣기]로 단어장에 넣는다(문맥 = 지금 글·줄). 단어장 단어에는 밑줄, 복습 대상이면 다른 색 (docs/06 §4.5, T17).
+ * - 고른 범위의 한자는 한자 카드(#/kanji/<字>)로 가는 링크로 보인다 (docs/06 §5.3, T19).
+ * - ?line=N으로 열면 그 줄을 가운데에 두고 표시한다(단어장·사전 패널의 문장에서 올 때).
  */
 import type { Segment } from "../core/text.ts";
 import { type TextBody, api } from "./api.ts";
@@ -78,6 +80,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
         <button class="reset">원래대로</button>
         <button class="cancel">취소</button>
         <button class="dict-open" title="사전 패널 (D, 읽기 칸에서는 Alt+D)">사전</button>
+        <span class="kanji-links"></span>
         <span class="msg" role="status"></span>
       </div>
       <div class="edit-panel bulk-panel" hidden>
@@ -240,6 +243,11 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     $<HTMLElement>(".sel-surface").textContent = segs.map((s) => s.surface).join("");
     input.value = segs.map((s) => s.reading || s.surface).join("");
     $<HTMLButtonElement>(".reset").disabled = !segs.some((s) => s.user);
+    // 한자 카드 링크(T19). 같은 글자는 한 번만
+    const chars = [...new Set([...segs.map((s) => s.surface).join("")].filter((c) => /\p{Script=Han}/u.test(c)))];
+    $<HTMLElement>(".kanji-links").innerHTML = chars.length
+      ? `<small>한자 카드</small> ${chars.map((c) => `<a class="kanji-link" lang="ja" href="#/kanji/${encodeURIComponent(c)}" title="한자 카드: ${esc(c)}">${esc(c)}</a>`).join("")}`
+      : "";
     input.focus();
     input.select();
   }
@@ -354,7 +362,9 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
 
   renderLines();
   void loadMarks();
-  linesEl.querySelector(`.rline[data-line="${focusLine}"]`)?.scrollIntoView({ block: "center" });
+  const focusRow = linesEl.querySelector(`.rline[data-line="${focusLine}"]`);
+  if (focusLine > 0) focusRow?.classList.add("focus");
+  focusRow?.scrollIntoView({ block: "center" });
   return () => {
     document.removeEventListener("keydown", onKey);
     dict.el.remove();

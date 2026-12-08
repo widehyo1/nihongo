@@ -60,7 +60,8 @@ async function showGrid(root: HTMLElement, query: URLSearchParams): Promise<() =
       <header class="kanji-head">
         <h1>한자</h1>
         <small>상용한자 ${data.kanji.length}자 · 카드 있는 글자 ${carded}자</small>
-        <a class="kanji-study" href="#/study">복습하기</a>
+        <a class="kanji-study" href="#/study?deck=due">오늘 복습</a>
+        ${cur !== null ? `<a class="kanji-study" href="#/study?deck=${encodeURIComponent(`${by}:${cur}`)}">${esc(label(cur))} 배우기</a>` : ""}
       </header>
       <nav class="kanji-by">
         <a href="${href("kanken")}" aria-current="${by === "kanken"}">한검 급수</a>
@@ -81,6 +82,14 @@ async function showGrid(root: HTMLElement, query: URLSearchParams): Promise<() =
       <p class="kanji-legend"><small><span class="kanji-cell none">字</span> 카드 없음 <span class="kanji-cell"${masteryStyle(0)}>字</span> 새 카드 <span class="kanji-cell"${masteryStyle(1)}>字</span> 익힘</small></p>
       ${sourceLine(data.source)}
     </section>`;
+  // 오늘 복습할 카드 수(T18 due 덱). 못 받아도 링크는 그대로 쓴다
+  void fetch("/api/study/due?deck=due&n=1000")
+    .then((r) => (r.ok ? (r.json() as Promise<{ cards: unknown[] }>) : null))
+    .then((r) => {
+      const a = root.querySelector(".kanji-study");
+      if (r && a?.isConnected) a.textContent = `오늘 복습 ${r.cards.length}`;
+    })
+    .catch(() => {});
   return () => {};
 }
 

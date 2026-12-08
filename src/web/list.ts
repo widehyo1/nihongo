@@ -59,7 +59,7 @@ function findNode(n: FolderNode, path: string): FolderNode | null {
 
 const byRecent = (a: TextEntry, b: TextEntry) => (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? "");
 
-/** 글 한 줄. 기존 목록의 선택자(li[data-id] a.start, .resume, .test, .reading-link)를 그대로 쓴다. */
+/** 글 한 줄. 기존 목록의 선택자(li[data-id] a.start, .resume, .test, .reading-link)를 그대로 쓴다. .study-link = 예습(T19, text: 덱) */
 function item(t: TextEntry, showFolder: boolean): string {
   if (t.error) return `<li class="error">${esc(t.title)} <small>${esc(t.error)}</small></li>`;
   const meta = [`${t.chars.toLocaleString()}字`, `${t.lines}行`];
@@ -75,7 +75,7 @@ function item(t: TextEntry, showFolder: boolean): string {
       <a class="start" href="${practiceHref(t.id)}">${esc(t.title)}</a>
       ${where}
       <small class="meta">${meta.map(esc).join(" · ")}</small>
-      <span class="actions">${resume}<a class="test" href="${practiceHref(t.id, "test")}">検定 5分</a><a class="reading-link" href="${readingHref(t.id)}">읽기</a>
+      <span class="actions">${resume}<a class="test" href="${practiceHref(t.id, "test")}">検定 5分</a><a class="reading-link" href="${readingHref(t.id)}">읽기</a><a class="study-link" href="#/study?deck=${encodeURIComponent(`text:${t.id}`)}" title="이 글의 단어·한자를 먼저 익히기 (docs/06 §5.3)">예습</a>
         <button type="button" class="ent-btn" data-act="rename">이름</button><button type="button" class="ent-btn" data-act="trash">휴지통</button></span>
     </li>`;
 }
