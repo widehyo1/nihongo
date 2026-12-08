@@ -1,0 +1,69 @@
+/* 가져오기 화면 (docs/06 §4.2) */
+.import h1 { margin: 8px 0 12px; }
+.imp-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.imp-tabs button { border: 1px solid transparent; border-bottom: none; background: none; padding: 6px 14px; border-radius: 6px 6px 0 0; cursor: pointer; font: inherit; color: var(--muted); margin-bottom: -1px; }
+.imp-tabs button[aria-selected="true"] { background: var(--panel); border-color: var(--line); color: var(--accent); font-weight: 600; }
+
+.imp-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.imp-form input[type="search"] { flex: 1; min-width: 14em; max-width: 36em; }
+.imp-form input, .imp-form textarea, .pv-save input { padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; font: inherit; background: #fff; color: var(--ink); }
+.imp-form button, .import button { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 4px 12px; cursor: pointer; font: inherit; color: var(--ink); }
+.import button:hover { border-color: var(--accent); }
+.import button.primary, .import a.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.imp-form.paste { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; max-width: 900px; }
+.imp-form.paste label { display: flex; flex-direction: column; gap: 2px; font-size: 0.9em; color: var(--muted); }
+.imp-form.paste .wide, .imp-form.paste textarea { grid-column: 1 / -1; }
+.imp-form.paste textarea { min-height: 14em; font-size: 1em; line-height: 1.6; }
+.imp-form.paste button { justify-self: start; }
+.import .hint { font-size: 0.85em; color: var(--muted); margin: 6px 0 0; }
+
+.imp-msg { margin: 10px 0; padding: 6px 10px; background: var(--current); border-radius: 4px; }
+.imp-msg.error { background: #fdecec; color: var(--ink); }
+.imp-msg button { margin-left: 8px; }
+
+.imp-results .count { color: var(--muted); font-size: 0.9em; margin: 8px 0 4px; }
+.imp-results .empty { color: var(--muted); }
+.imp-results ul.songs { list-style: none; padding: 0; margin: 0; }
+.imp-results ul.songs li { display: flex; align-items: baseline; gap: 12px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 4px; }
+.imp-results .pick { border: none !important; background: none !important; padding: 0 !important; color: var(--accent) !important; text-decoration: underline; font-weight: 600; text-align: left; }
+.imp-results .meta { flex: 1; }
+.imp-results .tags { display: inline-flex; gap: 6px; align-items: baseline; }
+.import .tag { font-size: 0.8em; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; color: var(--muted); }
+.import .tag.ok { color: var(--accent); border-color: var(--accent); }
+.import .tag.imported { background: var(--accent); color: #fff; border-color: var(--accent); text-decoration: none; }
+.imp-results .ext { font-size: 0.8em; }
+.imp-results .more { margin-top: 6px; }
+
+.imp-preview { margin-top: 16px; }
+.pv-head h2 { margin: 0 0 2px; font-size: 1.2em; }
+.pv-head .warn { margin: 6px 0; color: var(--bad); }
+.pv-opts { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 10px 0; font-size: 0.95em; }
+.pv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 820px) { .pv-cols { grid-template-columns: 1fr; } }
+.pv-cols h3 { margin: 0 0 6px; font-size: 0.95em; color: var(--muted); }
+.pv-raw, .pv-out { min-width: 0; }
+.rlines, .olines { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 0; max-height: 60vh; overflow: auto; }
+.rl { display: flex; align-items: baseline; gap: 8px; padding: 1px 10px; line-height: 1.8; }
+.rl.has-pt { background: #fbfbf4; }
+.rl .ln { color: var(--muted); font-size: 0.7em; min-width: 2.2em; text-align: right; flex: none; }
+.rl .tx { flex: 1; white-space: pre-wrap; word-break: break-all; }
+.rl mark { background: #fff1b8; border-radius: 2px; }
+.rl mark.off { background: none; text-decoration: line-through; color: var(--muted); }
+.rl .rt-toggle { flex: none; font-size: 0.75em; color: var(--muted); display: inline-flex; gap: 2px; align-items: center; cursor: pointer; }
+.olines .ol { padding: 2px 14px; font-size: 1.1em; line-height: 2; }
+.olines .ol.title { font-weight: 700; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.olines rt { font-size: 0.5em; color: var(--muted); }
+.raw-edit { width: calc(100% - 20px); margin: 0 10px 6px; min-height: 50vh; font: inherit; line-height: 1.6; border: 1px solid var(--line); border-radius: 4px; padding: 6px; box-sizing: border-box; }
+.rlines [data-raw-done] { margin: 0 10px; }
+
+.pv-save { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px; }
+.pv-save h3 { margin: 0 0 8px; font-size: 1em; }
+.pv-save .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+@media (max-width: 640px) { .pv-save .grid { grid-template-columns: 1fr; } }
+.pv-save label { display: flex; flex-direction: column; gap: 2px; font-size: 0.9em; color: var(--muted); }
+.pv-save .target { font-size: 0.9em; }
+
+.imp-done { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px; max-width: 640px; }
+.imp-done h2 { margin: 0 0 6px; color: var(--accent); }
+.imp-done .links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.imp-done .links a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; }

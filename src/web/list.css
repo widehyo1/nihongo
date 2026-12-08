@@ -1,0 +1,47 @@
+/* 서재 화면 (docs/06 §4.1). 기본 .list 모양은 style.css에 있다. */
+.library header { flex-wrap: wrap; }
+.library .lib-search { flex: 1; min-width: 12em; max-width: 28em; padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+.library .kana-link { margin-left: auto; }
+.library .lib-msg { margin: 4px 0; padding: 6px 10px; background: var(--current); border-radius: 4px; font-size: 0.9em; }
+.library .lib-msg.error { background: #fdecec; }
+.library .lib-dir { display: block; margin-top: 16px; }
+
+.lib-body { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 16px; align-items: start; }
+@media (max-width: 720px) { .lib-body { grid-template-columns: 1fr; } }
+
+.lib-tree { position: sticky; top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 4px; max-height: calc(100vh - 140px); overflow: auto; }
+.list .lib-tree ul { list-style: none; padding: 0; margin: 0; }
+.list .lib-tree li { padding: 0; margin: 0; background: none; border: none; display: block; }
+.lib-tree .virtual { border-bottom: 1px solid var(--line); padding-bottom: 4px !important; margin-bottom: 4px !important; }
+.lib-tree .node { display: flex; align-items: center; gap: 2px; padding: 1px 4px 1px calc(4px + var(--depth, 0) * 14px); border-radius: 4px; }
+.lib-tree .node:hover { background: var(--bg); }
+.lib-tree .node.selected { background: var(--current); }
+.lib-tree .node.selected .folder-btn { color: var(--accent); font-weight: 600; }
+.lib-tree .twisty { width: 1.2em; flex: none; border: none; background: none; padding: 0; cursor: pointer; color: var(--muted); font: inherit; font-size: 0.85em; text-align: center; }
+.lib-tree .folder-btn { flex: 1; min-width: 0; text-align: left; border: none; background: none; padding: 3px 2px; cursor: pointer; font: inherit; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-tree .cnt { flex: none; font-size: 0.8em; }
+
+.lib-main { min-width: 0; }
+.lib-main .lib-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.lib-main h2 { margin: 4px 0 8px; font-size: 1.15em; }
+.lib-main h3 { margin: 16px 0 6px; font-size: 1em; }
+.lib-main .crumbs a { text-decoration: none; }
+.lib-main .folder-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+.lib-main .folder-actions button, .lib-main .ent-btn, .lib-main .chip {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 2px 8px; cursor: pointer; font: inherit; font-size: 0.85em; color: var(--ink);
+}
+.lib-main .folder-actions button:hover, .lib-main .ent-btn:hover, .lib-main .chip:hover { border-color: var(--accent); }
+.lib-main .subfolders { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.lib-main .chip::before { content: "▸ "; color: var(--muted); }
+.lib-main .empty { color: var(--muted); }
+.list .lib-main li .where { flex: none; }
+.list .lib-main li .actions { align-items: baseline; }
+.lib-main .ent-btn { padding: 0 6px; font-size: 0.8em; color: var(--muted); }
+.lib-main li[draggable="true"] { cursor: grab; }
+
+.library .drop-over { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--current) !important; }
+
+.lib-main .voca .tag { font-size: 0.8em; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; color: var(--muted); }
+.lib-main .voca .tag.ok { color: var(--accent); border-color: var(--accent); }
+.lib-main .voca .tag.imported { background: var(--accent); color: #fff; border-color: var(--accent); text-decoration: none; }
+.lib-main .voca-more { font-size: 0.9em; }

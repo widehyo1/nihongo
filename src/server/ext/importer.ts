@@ -9,6 +9,8 @@
  * POST /api/import/preview  { raw, title?, producer?, rubyOffLines?, noRuby?, tidyBlank?, expandRepeats? }
  * POST /api/import/save     { text, folder?, name?, title?, producer?, singers?, tags?, source }
  * GET  /api/import/meta?id=<글 id>
+ * GET  /api/import/fandom/search?q=…          (T20, Vocaloid Lyrics Wiki 제목 검색)
+ * GET  /api/import/fandom/preview?title=<제목 또는 주소>
  */
 import { createHash } from "node:crypto";
 import { mkdir, realpath, stat, writeFile } from "node:fs/promises";
@@ -25,6 +27,7 @@ import {
   songPageUrl,
   summarize,
 } from "../vocadb.ts";
+import { type FandomClient, FandomError, createFandomClient, parseSongPage } from "../fandom.ts";
 import type { ExtContext, Register } from "./context.ts";
 
 class BadRequest extends Error {}
@@ -137,6 +140,25 @@ async function importedSongs(paths: { textsDir: string; dataDir: string }): Prom
   return out;
 }
 
+/** Fandom 페이지 주소 → 지금 서재의 글 id (출처 fandom 메타데이터의 url로 찾는다). */
+async function importedPages(paths: { textsDir: string; dataDir: string }): Promise<Map<string, string>> {
+  const metas = (await listMeta(paths.dataDir)).filter((m) => m.source === "fandom" && m.url);
+  const out = new Map<string, string>();
+  if (metas.length === 0) return out;
+  let hashes: { id: string; sha1: string }[] = [];
+  try {
+    hashes = await hashTexts(paths.textsDir);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  }
+  const bySha = new Map(hashes.map((h) => [h.sha1, h.id]));
+  for (const m of metas) {
+    const id = bySha.get(m.sha1);
+    if (id !== undefined && !out.has(m.url!)) out.set(m.url!, id);
+  }
+  return out;
+}
+
 const songOut = (s: VocaSong, imported: Map<number, string>) => ({
   ...summarize(s),
   songUrl: songPageUrl(s.id),
@@ -200,6 +222,10 @@ function handle(fn: (c: Context) => Promise<Response>) {
       if (e instanceof BadRequest || e instanceof PathError || e instanceof MetaError) return c.json({ error: e.message }, 400);
       if (e instanceof NotFoundError) return c.json({ error: `없음: ${e.message}` }, 404);
       if (e instanceof Conflict) return c.json({ error: e.message }, 409);
+      if (e instanceof FandomError) {
+        const status = e.status === 404 ? 404 : e.status === 400 ? 400 : 502;
+        return c.json({ error: e.message }, status);
+      }
       if (e instanceof VocaDbError) {
         const status = e.status === 404 ? 404 : e.status === 400 ? 400 : 502;
         return c.json({ error: e.message }, status);
@@ -212,12 +238,15 @@ function handle(fn: (c: Context) => Promise<Response>) {
 export type ImporterDeps = {
   /** VocaDB 클라이언트 (테스트는 가짜 fetch로 만든 것을 넣는다) */
   client?: VocaDbClient;
+  /** Fandom 위키 클라이언트 (T20) */
+  fandom?: FandomClient;
   now?: () => Date;
 };
 
 export function createImporter(deps: ImporterDeps = {}): Register {
   return (app: Hono, ctx: ExtContext) => {
     const client = deps.client ?? createVocaDbClient();
+    const fandom = deps.fandom ?? createFandomClient();
     const now = deps.now ?? (() => new Date());
 
     app.get(
@@ -342,6 +371,52 @@ export function createImporter(deps: ImporterDeps = {}): Register {
         const meta: TextMeta = { version: 1, sha1, textId: id, ...fields };
         const saved = await writeMeta(paths.dataDir, meta);
         return c.json({ id, sha1, meta: saved }, 201);
+      }),
+    );
+
+    // T20: Vocaloid Lyrics Wiki. 본문 검색은 막혀 있어 제목 앞부분으로 찾는다.
+    app.get(
+      "/api/import/fandom/search",
+      handle(async (c) => {
+        const q = (c.req.query("q") ?? "").trim();
+        if (q === "") return c.json({ items: [] });
+        const max = Number(c.req.query("max") ?? 20);
+        const items = await fandom.search(q, Number.isFinite(max) ? max : 20);
+        const imported = await importedPages(ctx.paths());
+        return c.json({ items: items.map((p) => ({ ...p, imported: imported.get(p.url) ?? null })) });
+      }),
+    );
+
+    app.get(
+      "/api/import/fandom/preview",
+      handle(async (c) => {
+        const t = (c.req.query("title") ?? "").trim();
+        if (t === "") throw new BadRequest("title이 필요합니다");
+        const page = await fandom.getPage(t);
+        const paths = ctx.paths();
+        const imported = (await importedPages(paths)).get(page.url) ?? null;
+        const info = parseSongPage(page.source, page.title);
+        const pageOut = { key: page.key, title: page.title, url: page.url, imported };
+        if (!info.lyrics) return c.json({ error: "일본어 원문 가사가 없습니다", page: pageOut }, 404);
+        const raw = normalizeNewlines(info.lyrics);
+        const { text, points } = prepareLyrics(raw, { title: info.title, producer: info.producer });
+        const { folder, name } = defaultLocation(info.title, info.producer);
+        const id = joinId(folder, name);
+        return c.json({
+          page: pageOut,
+          raw,
+          points,
+          text,
+          title: info.title,
+          producer: info.producer,
+          singers: info.singers,
+          folder,
+          name,
+          id,
+          exists: await textExists(paths.textsDir, id),
+          imported,
+          source: { kind: "fandom", url: page.url, license: page.license, lyricsSource: "Vocaloid Lyrics Wiki" },
+        });
       }),
     );
 
