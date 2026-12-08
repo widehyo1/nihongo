@@ -28,6 +28,8 @@ test("설정을 저장하면 연습 화면에 반영되고, 쪽마다 결과를 
   await page.clock.runFor(5000);
   await expect(page.getByTestId("timer")).toHaveText(frozen!);
 
+  await expect(pageResult.getByRole("button", { name: /이어서 치기/ })).toBeVisible();
+  await expect(pageResult.getByRole("button", { name: /그만두기/ })).toBeVisible();
   await page.keyboard.press("x"); // 닫기만 하고 입력으로 쓰지 않는다
   await expect(pageResult).toBeHidden();
   await expect(status).toHaveAttribute("data-page", "2/2");

@@ -45,6 +45,7 @@ export async function showPractice(
   root.innerHTML = `
     <section class="practice">
       <header class="status" data-testid="status">
+        <button type="button" class="exit-btn" tabindex="-1"></button>
         <span class="title">${mode === "test" ? `<b class="badge">検定 ${Math.round(config.testSeconds / 60 * 10) / 10}分</b> ` : ""}${esc(text.title)}${startLine > 0 || startSeg > 0 ? ` <small>(${startLine + 1}행${startSeg > 0 ? " 중간" : ""}부터)</small>` : ""}</span>
         <label>정확도 <meter class="acc" min="0" max="100"></meter> <b class="acc-v">0%</b></label>
         <label>현재 <meter class="kpm" min="0" max="${config.gaugeMaxKpm}"></meter> <b class="kpm-v">0타/분</b></label>
@@ -238,6 +239,11 @@ export async function showPractice(
     $<HTMLElement>("footer .reading-link").hidden = session.startedAt !== null;
     // 사전은 연습 중에 열지 않는다(06 §9-1). 시작하면 사전 탭을 닫고 막는다.
     const dictOk = session.startedAt === null || session.finishedAt !== null;
+    // 나가기 버튼: 치는 중이면 '그만두기'(기록 저장 후 결과), 아니면 서재로
+    const running = session.startedAt !== null && session.finishedAt === null;
+    exitBtn.textContent = running ? "■ 그만두기" : "← 서재";
+    exitBtn.title = running ? "그만두고 기록을 저장한 뒤 결과를 봅니다 (Esc)" : "서재로 돌아갑니다 (Esc)";
+    exitBtn.classList.toggle("running", running);
     side.setDictAllowed(dictOk);
     $<HTMLElement>("footer .dict-hint").hidden = session.startedAt !== null;
     if (snap.finished) return;
@@ -296,6 +302,10 @@ export async function showPractice(
             <dt>경과 시간</dt><dd>${fmtTime(snap.elapsedMs)}</dd>
           </dl>
           <p>아무 키나 누르면 이어서 칩니다 (시간은 멈춰 있습니다)</p>
+          <p class="result-actions">
+            <button type="button" data-act="resume">▶ 이어서 치기</button>
+            <button type="button" data-act="abort" title="Esc">■ 그만두기 <kbd>Esc</kbd></button>
+          </p>
         </div>`;
     }
     render();
@@ -303,8 +313,34 @@ export async function showPractice(
   }
 
   const goList = () => {
-    location.hash = "#/";
+    location.hash = "#/"; // 서재는 마지막에 보던 폴더를 기억한다
   };
+  /** 나가기(Esc·나가기 버튼): 시작 전·끝난 뒤면 서재로, 치는 중이면 그만두고(기록 저장) 결과를 보인다 */
+  function leave() {
+    if (session.startedAt === null || session.finishedAt !== null) goList();
+    else apply(dispatch(session, { type: "abort" }, performance.now()));
+  }
+  const restart = () => window.dispatchEvent(new HashChangeEvent("hashchange")); // 같은 글을 처음부터 다시
+  /** 쪽 결과를 닫고 이어서 친다 */
+  function resume() {
+    session = dispatch(session, { type: "resume" }, performance.now());
+    overlay.hidden = true;
+    overlay.innerHTML = "";
+    render();
+    if (ime) imeInput.focus();
+  }
+  const exitBtn = $<HTMLButtonElement>(".exit-btn");
+  exitBtn.addEventListener("click", (e) => {
+    (e.currentTarget as HTMLButtonElement).blur();
+    leave();
+  });
+  overlay.addEventListener("click", (e) => {
+    const act = (e.target as Element).closest<HTMLElement>("[data-act]")?.dataset.act;
+    if (act === "list") goList();
+    else if (act === "retry") restart();
+    else if (act === "resume") resume();
+    else if (act === "abort") leave();
+  });
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -329,11 +365,7 @@ export async function showPractice(
     if (session.pausedAt !== null && session.finishedAt === null && e.key !== "Escape") {
       // 쪽 결과를 닫고 이어서 친다. 이 키는 입력으로 쓰지 않는다.
       e.preventDefault();
-      session = dispatch(session, { type: "resume" }, now);
-      overlay.hidden = true;
-      overlay.innerHTML = "";
-      render();
-      if (ime) imeInput.focus();
+      resume();
       return;
     }
     if (session.finishedAt !== null) {
@@ -342,14 +374,13 @@ export async function showPractice(
         goList();
       } else if (e.key === "r" || e.key === "R") {
         e.preventDefault();
-        window.dispatchEvent(new HashChangeEvent("hashchange")); // 같은 글을 처음부터 다시
+        restart();
       }
       return;
     }
     if (e.key === "Escape") {
       e.preventDefault();
-      if (session.startedAt === null) goList();
-      else apply(dispatch(session, { type: "abort" }, now));
+      leave();
       return;
     }
     if (ime) {

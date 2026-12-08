@@ -56,6 +56,10 @@ export function renderResult(v: ResultView): string {
       ${typos.length ? `<h3>자주 틀린 글자</h3><ol class="typos">${typos.map(([c, n], i) => `<li><small>${i + 1}</small> <b lang="ja">${esc(c)}</b> <small>${n}회</small></li>`).join("")}</ol>` : ""}
       ${missedHtml(v)}
       <p class="saved"><small>${saved}</small></p>
-      <p>Enter 또는 Esc: 목록 · R: 다시${v.readingHref ? ` · <a href="${v.readingHref}">읽기 고치기</a>` : ""}</p>
+      <p class="result-actions">
+        <button type="button" data-act="list" title="Enter 또는 Esc">← 서재로 <kbd>Enter</kbd></button>
+        <button type="button" data-act="retry" title="R">↻ 다시 <kbd>R</kbd></button>
+        ${v.readingHref ? `<a href="${v.readingHref}">읽기 고치기</a>` : ""}
+      </p>
     </div>`;
 }
