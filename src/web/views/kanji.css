@@ -1,0 +1,29 @@
+/* 한자 격자·카드 (docs/05 §3.2, T15) */
+.kanji-head { display: flex; align-items: baseline; gap: 16px; }
+.kanji-head .kanji-study { margin-left: auto; }
+.kanji-by, .kanji-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.kanji-by a, .kanji-tabs a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; background: var(--panel); }
+.kanji-by a[aria-current="true"], .kanji-tabs a[aria-current="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.kanji-tabs a[aria-current="true"] small { color: #fff; }
+.kanji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; margin: 12px 0; }
+.kanji-cell {
+  display: inline-flex; align-items: center; justify-content: center; aspect-ratio: 1; min-width: 1.6em;
+  font-size: 26px; text-decoration: none; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 4px;
+}
+.kanji-cell.none { background: #e5e7eb; color: #4b5563; }
+.kanji-cell:hover { outline: 2px solid var(--accent); }
+.kanji-legend .kanji-cell { font-size: 14px; width: 1.8em; margin: 0 2px 0 8px; }
+.kanji-source { display: inline-block; margin-top: 12px; }
+
+.kanji-main { display: flex; gap: 32px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 24px; }
+.kanji-big { font-size: 120px; line-height: 1; }
+.kanji-main dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 1.1em; }
+.kanji-main dt { color: var(--muted); }
+.kanji-main dd { margin: 0; }
+.kanji-hunum { font-weight: 700; font-size: 1.2em; }
+.kanji-words, .kanji-sentences { list-style: none; padding: 0; }
+.kanji-words li, .kanji-sentences li { padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 4px; }
+.kanji-word { border: none; background: none; padding: 0; font: inherit; font-size: 1.2em; color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
+.kanji-sentences a { text-decoration: none; color: var(--ink); font-size: 1.1em; }
+.kanji-sentences mark { background: #fde68a; }

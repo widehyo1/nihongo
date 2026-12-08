@@ -3,9 +3,11 @@
  * - 클릭: Segment 하나 선택, Shift+클릭: 같은 줄에서 범위 넓히기(이웃한 덩어리를 합쳐 한 읽기를 준다. 예: 八/日 → 八日(ようか)).
  * - Enter 저장, Esc 선택 취소. "원래대로"는 선택 범위에 겹치는 사용자 편집을 지운다.
  * - 저장한 뒤 "이 글의 같은 단어 N곳도 고칠까요?"와 "다른 글에도 적용(사용자 읽기 사전에 저장)"을 묻는다 (docs/06 §4.3, T12).
+ * - 단어를 고른 채 D 키(읽기 칸 안에서는 Alt+D) 또는 [사전] 버튼 → 사전 패널 (docs/06 §4.3, §5.3, T14).
  */
 import type { Segment } from "../core/text.ts";
 import { type TextBody, api } from "./api.ts";
+import { createDictPanel } from "./dictPanel.ts";
 import { esc, practiceHref } from "./dom.ts";
 
 const isKanjiSurface = (s: string) => /[\p{Script=Han}々〆ヶ]/u.test(s);
@@ -72,6 +74,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
         <button class="save">저장</button>
         <button class="reset">원래대로</button>
         <button class="cancel">취소</button>
+        <button class="dict-open" title="사전 패널 (D, 읽기 칸에서는 Alt+D)">사전</button>
         <span class="msg" role="status"></span>
       </div>
       <div class="edit-panel bulk-panel" hidden>
@@ -92,6 +95,38 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   const bulkText = $<HTMLButtonElement>(".bulk-text");
   const bulkAll = $<HTMLButtonElement>(".bulk-all");
   const bulkMsg = $<HTMLElement>(".bulk-msg");
+  /** 사전 패널(T14). 닫으면 읽기 칸으로 초점을 돌린다 */
+  const dict = createDictPanel(() => {
+    if (sel) input.focus();
+  });
+  document.body.append(dict.el);
+
+  /** 고른 범위의 단어로 사전을 연다. 한 Segment면 단어 색인의 기본형·읽기로, 넓힌 범위면 그 글자열 그대로 찾는다(06 §4.4) */
+  async function openDict() {
+    if (!sel) return;
+    const segs = selectedSegs();
+    const surface = segs.map((s) => s.surface).join("");
+    const lineSegs = text.lines[sel.line]!.segments;
+    const offset = lineSegs.slice(0, sel.from).reduce((n, s) => n + [...s.surface].length, 0);
+    const lineStr = lineSegs.map((s) => s.surface).join("");
+    const context = { textId: id, line: sel.line, text: lineStr };
+    if (segs.length === 1) {
+      try {
+        const at = await sendJson<{ word: { basic: string; reading: string; start: number; end: number } | null }>(
+          `/api/words/at?id=${encodeURIComponent(id)}&line=${sel.line}&offset=${offset}`,
+          "GET",
+        );
+        if (at.word) {
+          dict.open(at.word.basic, context, at.word.reading);
+          return;
+        }
+      } catch {
+        // 색인을 못 쓰면 글자열로 찾는다
+      }
+    }
+    dict.open(surface, context);
+  }
+
   /** 방금 저장한 범위와 읽기. 같은 단어 묻기에 쓴다. */
   let last: (Range & { surface: string; reading: string }) | null = null;
 
@@ -238,9 +273,16 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     sel = null;
     markSelection();
   });
+  $(".dict-open").addEventListener("click", () => void openDict());
   input.addEventListener("keydown", (e) => {
     if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === "Enter") {
+    if (e.altKey && e.code === "KeyD") {
+      e.preventDefault();
+      void openDict();
+    } else if (e.key === "Escape" && dict.isOpen()) {
+      e.preventDefault();
+      dict.close();
+    } else if (e.key === "Enter") {
       e.preventDefault();
       void send(input.value);
     } else if (e.key === "Escape") {
@@ -251,7 +293,21 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     }
   });
 
+  /** 읽기 칸 밖(버튼 등)에 초점이 있을 때 D 키 */
+  const onKey = (e: KeyboardEvent) => {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.key !== "d" && e.key !== "D")) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.closest("input, textarea, select, [contenteditable]") || dict.el.contains(t))) return;
+    if (!sel) return;
+    e.preventDefault();
+    void openDict();
+  };
+  document.addEventListener("keydown", onKey);
+
   renderLines();
   linesEl.querySelector(`.rline[data-line="${focusLine}"]`)?.scrollIntoView({ block: "center" });
-  return () => {};
+  return () => {
+    document.removeEventListener("keydown", onKey);
+    dict.el.remove();
+  };
 }
