@@ -1,0 +1,40 @@
+/* 학습 화면 (docs/05 §3.2, T18). 입력 줄(.line .typed, .s1/.s2, .pending, .caret)은 style.css의 연습 화면 모양을 그대로 쓴다. */
+.study { max-width: 860px; }
+.study header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.study header h1 small { color: var(--muted); font-weight: 400; font-size: 0.6em; margin-left: 6px; }
+.study .progress { font: 600 1.1em ui-monospace, monospace; }
+.study .tally { display: flex; gap: 10px; font-size: 0.9em; }
+.study .r2 { color: var(--accent); }
+.study .r1 { color: #b7791f; }
+.study .r0 { color: var(--bad); }
+.study .decks { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 4px 0 12px; font-size: 0.9em; }
+.study .decks a[aria-current="page"] { font-weight: 700; text-decoration: none; color: var(--ink); border-bottom: 2px solid var(--accent); }
+.study-body { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px 24px; min-height: 280px; }
+.study .q-kind { color: var(--muted); font-size: 0.9em; }
+.study .new-badge { background: var(--current); color: var(--accent); border-radius: 4px; padding: 0 6px; font-size: 0.85em; }
+.study .prompt { font-size: 56px; line-height: 1.4; margin: 8px 0 4px; text-align: center; }
+.study .sub { text-align: center; color: var(--muted); font-size: 1.1em; margin-bottom: 8px; }
+.study .hints { margin: 6px 0 12px; text-align: center; }
+.study .hunum-hints { list-style: none; padding: 0; margin: 0; display: inline-flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; }
+.study .hunum-hints b { font-size: 1.3em; margin-right: 4px; }
+.study .line { border: none; padding: 6px 0 10px; }
+.study .line .typed { font-size: 28px; text-align: center; }
+.study .choices { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.study .choices button { width: 100%; text-align: left; padding: 10px 14px; font: inherit; font-size: 1.1em; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+.study .choices button:hover:not(:disabled) { border-color: var(--accent); }
+.study .choices button.right { border-color: var(--accent); background: var(--current); font-weight: 700; }
+.study .choices button.wrong { border-color: var(--bad); color: var(--bad); text-decoration: line-through; }
+.study .choices kbd { color: var(--muted); margin-right: 6px; }
+.study .feedback { text-align: center; min-height: 3em; }
+.study .verdict { font-weight: 700; font-size: 1.2em; margin: 6px 0 2px; }
+.study .answer { font-size: 1.3em; margin: 2px 0; }
+.study .next-hint { color: var(--muted); margin: 4px 0 0; }
+.study .keys { margin-top: 10px; color: var(--muted); font-size: 0.9em; }
+.study-empty code { background: var(--current); padding: 2px 6px; border-radius: 4px; }
+.study-result { margin: 0 auto; }
+.study-result .wrong-list { columns: 2; padding-left: 1.2em; }
+.study-result .actions { display: flex; gap: 14px; margin-top: 14px; }
+@media (max-width: 560px) {
+  .study .choices { grid-template-columns: 1fr; }
+  .study .prompt { font-size: 40px; }
+}

@@ -238,3 +238,33 @@ export async function due(dataDir: string, opts: DueOptions = {}): Promise<Card[
   if (room > 0) out.push(...fresh.slice(0, room));
   return out;
 }
+
+// ---- 덱 도우미 (T18) ----
+
+/**
+ * 열쇠마다 저장된 카드를, 없으면 저장하지 않은 새 카드를 돌려준다(덱이 즉석으로 만드는 카드).
+ * 새 카드는 답할 때(review) 비로소 저장된다. stored로 둘을 가른다.
+ */
+export async function peekCards(dataDir: string, items: AddInput[], now = new Date()): Promise<{ card: Card; stored: boolean; tags?: string[] }[]> {
+  const cards = await serial(dataDir, () => loadCards(dataDir));
+  return items.map((it) => {
+    const cur = cards[it.key];
+    const base = cur ? { card: cur, stored: true } : { card: newCard(it.key, now, it.tags), stored: false };
+    return it.tags && it.tags.length > 0 ? { ...base, tags: it.tags } : base;
+  });
+}
+
+/** 그 시각이 든 날의 0시(서버 시간대). 하루 새 카드 수 집계에 쓴다(05 §9-2). */
+export function dayStart(now: Date): Date {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/** 처음 답한 시각이 since 이후인 열쇠(= 그동안 새로 배운 카드). 오래된 순. */
+export async function firstReviewedSince(dataDir: string, since: Date): Promise<string[]> {
+  const first = new Map<string, number>();
+  for (const l of await readReviews(dataDir)) if (!first.has(l.key)) first.set(l.key, Date.parse(l.ts));
+  const t = since.getTime();
+  return [...first].filter(([, ts]) => ts >= t).map(([k]) => k);
+}
