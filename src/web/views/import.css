@@ -79,3 +79,10 @@
 .artists { list-style: none; padding: 0; }
 .imp-results ul.artists { margin: 0; }
 .imp-results ul.artists li { display: flex; align-items: baseline; gap: 12px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 4px; }
+
+/* 미리보기 ↔ 목록 오가기 */
+.pv-head .pv-back { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 3px 10px; cursor: pointer; font: inherit; margin-bottom: 6px; }
+.imp-msg .links { display: inline-flex; gap: 10px; margin-left: 8px; }
+.imp-msg .links .primary { font-weight: 700; }
+@keyframes just-saved { from { background: #fde68a; } to { background: var(--panel); } }
+.imp-results li.just-saved { animation: just-saved 2.5s ease-out; }

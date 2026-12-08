@@ -17,13 +17,16 @@ test("VocaDB에서 찾아 미리 보고 저장하면 서재에 글이 생긴다"
   await expect(preview.locator(".pv-out rt").first()).toHaveText("きょう");
   await preview.getByRole("button", { name: "저장" }).click();
 
-  await expect(page.locator(".imp-done")).toContainText(SAVED);
+  // 저장하면 검색 목록으로 돌아오고, 그 줄에 '가져옴'
+  await expect(page.locator(".imp-msg")).toContainText(SAVED);
+  await expect(preview).toBeHidden();
+  await expect(page.locator('.imp-results li:has(button[data-song="424242"]) .tag.imported')).toBeVisible();
   const texts = (await (await request.get("/api/texts")).json()) as { id: string }[];
   expect(texts.map((t) => t.id)).toContain(SAVED);
   const meta = (await (await request.get(`/api/import/meta?id=${encodeURIComponent(SAVED)}`)).json()) as { meta: { vocadbSongId: number } };
   expect(meta.meta.vocadbSongId).toBe(424242);
 
-  await page.getByRole("link", { name: "서재에서 보기" }).click();
+  await page.locator(".imp-msg").getByRole("link", { name: "서재에서 보기" }).click();
   await expect(page.locator(`li[data-id="${SAVED}"]`)).toBeVisible();
 });
 
@@ -44,4 +47,34 @@ test("P로 찾기: P를 고르면 그 P의 곡 목록, 정렬을 바꾼다", asy
   await expect(page).toHaveURL(/sort=new/);
   await page.getByRole("button", { name: "다른 P 고르기" }).click();
   await expect(pick).toBeVisible();
+});
+
+test("P의 곡 목록에서 미리 보고 '← 목록으로', 저장하면 같은 P 목록으로 돌아온다", async ({ page }) => {
+  await page.goto("/#/import?mode=p&artist=777&an=" + encodeURIComponent("試験*27"));
+  const row = page.locator('.imp-results li:has(button[data-song="424242"])');
+  await expect(page.locator(".artist-head")).toContainText("試験*27의 곡");
+  await row.locator("button.pick").click();
+  const preview = page.locator(".imp-preview");
+  await expect(preview).toBeVisible();
+  await expect(page.locator(".imp-results")).toBeHidden();
+  await expect(page).toHaveURL(/artist=777.*song=424242/);
+
+  await preview.getByRole("button", { name: "← 목록으로" }).click();
+  await expect(preview).toBeHidden();
+  await expect(row).toBeVisible();
+  await expect(page).not.toHaveURL(/song=/);
+
+  await row.locator("button.pick").click();
+  await preview.getByRole("button", { name: "저장" }).click();
+  await expect(page.locator(".imp-msg")).toContainText(SAVED);
+  await expect(page.locator(".artist-head")).toContainText("試験*27의 곡");
+  await expect(row.locator(".tag.imported")).toBeVisible();
+  await expect(page).toHaveURL(/mode=p.*artist=777/);
+});
+
+test("곡을 연 주소로 새로고침하면 목록과 미리보기가 함께 돌아온다", async ({ page }) => {
+  await page.goto("/#/import?mode=p&artist=777&an=" + encodeURIComponent("試験*27") + "&song=424242");
+  await expect(page.locator(".imp-preview")).toBeVisible();
+  await page.locator(".imp-preview").getByRole("button", { name: "← 목록으로" }).click();
+  await expect(page.locator('.imp-results button[data-song="424242"]')).toBeVisible();
 });

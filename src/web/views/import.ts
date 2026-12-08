@@ -175,7 +175,8 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
       </li>`;
   }
 
-  function vocaHash() {
+  /** 지금 VocaDB 목록 상태(검색어·P·정렬)를 주소에 남긴다. song을 주면 연 곡도 함께 */
+  function vocaHash(song?: number) {
     const h = new URLSearchParams();
     if (vocaQ.trim()) h.set("q", vocaQ.trim());
     if (vocaMode === "p") h.set("mode", "p");
@@ -184,13 +185,45 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
       if (artist.name) h.set("an", artist.name);
       if (vocaSort === "new") h.set("sort", "new");
     }
+    if (song !== undefined) h.set("song", String(song));
     setHash(h.toString());
+  }
+
+  /** 미리보기를 연 목록 줄. 저장·닫기 후 이 줄로 돌아온다 */
+  let openedFrom: HTMLElement | null = null;
+  const hasList = () => resultsEl.querySelector("li") !== null;
+  /** 새로 찾기 전에: 열려 있던 미리보기를 닫고 목록을 다시 보인다 */
+  function resetView() {
+    if (draft) {
+      draft = null;
+      renderPreview();
+    }
+    resultsEl.hidden = false;
+    openedFrom = null;
+  }
+
+  /** 미리보기를 닫고 목록으로 돌아간다(목록·스크롤 그대로). html은 위쪽 알림줄 */
+  function backToList(html = "") {
+    draft = null;
+    renderPreview();
+    resultsEl.hidden = false;
+    if (tab === "vocadb") vocaHash();
+    else if (tab === "fandom") setHash(fandomQ ? `src=fandom&q=${encodeURIComponent(fandomQ)}` : "src=fandom");
+    say(html);
+    const row = openedFrom?.isConnected ? openedFrom : null;
+    if (row) {
+      row.scrollIntoView({ block: "center" });
+      row.classList.remove("just-saved");
+      void row.offsetWidth; // 애니메이션 다시
+      if (html) row.classList.add("just-saved");
+    } else msgEl.scrollIntoView({ block: "nearest" });
   }
 
   /** P 검색: 아티스트 목록. 하나를 고르면 그 P의 곡(searchVoca) */
   async function searchArtists() {
     const q = vocaQ.trim();
     if (q === "") return;
+    resetView();
     const my = ++seq;
     artist = null;
     say("P를 찾는 중…");
@@ -217,6 +250,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
     const q = vocaQ.trim();
     const byArtist = vocaMode === "p" && artist !== null;
     if (q === "" && !byArtist) return;
+    if (!more) resetView();
     const my = ++seq;
     if (!more) vocaStart = 0;
     say("찾는 중…");
@@ -249,6 +283,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
     const q = fandomQ.trim();
     if (q === "") return;
     if (/^https?:\/\//.test(q)) return openFandom(q);
+    resetView();
     const my = ++seq;
     say("찾는 중…");
     try {
@@ -294,13 +329,14 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
       if (!disposed) renderPreview();
     });
     renderPreview();
-    previewEl.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (hasList()) resultsEl.hidden = true; // 목록은 그대로 두고 가린다(← 목록으로)
+    previewEl.scrollIntoView({ block: "start" });
   }
 
   async function openSong(id: number) {
     const my = ++seq;
     say("가사를 받는 중…");
-    setHash(`song=${id}`);
+    vocaHash(id);
     try {
       const p = await importApi.preview(id);
       if (disposed || my !== seq) return;
@@ -422,6 +458,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
     previewEl.hidden = false;
     previewEl.innerHTML = `
       <div class="pv-head">
+        ${hasList() ? `<button type="button" class="pv-back" data-back-list>← 목록으로</button>` : ""}
         <h2>미리보기: ${esc(d.title)}${d.producer ? ` <small>/ ${esc(d.producer)}</small>` : ""}</h2>
         <small class="origin">${d.origin}</small>
         ${d.imported ? `<p class="warn">이미 가져온 곡입니다: <a href="${practiceHref(d.imported)}">${esc(d.imported)}</a></p>` : ""}
@@ -490,6 +527,18 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
       });
       if (disposed) return;
       const folder = r.id.includes("/") ? r.id.slice(0, r.id.lastIndexOf("/")) : "";
+      const links = `<a class="primary" href="${practiceHref(r.id)}">바로 연습</a>
+            <a href="${readingHref(r.id)}">읽기 다듬기</a>
+            <a href="${folder ? `#/?f=${encodeURIComponent(folder)}` : "#/"}">서재에서 보기</a>`;
+      if (hasList()) {
+        // 목록으로 돌아가 다른 곡을 이어서 고른다. 고른 줄에 '가져옴' 표시
+        const tags = openedFrom?.querySelector(".tags");
+        if (tags && !tags.querySelector(".imported")) {
+          tags.insertAdjacentHTML("afterbegin", `<a class="tag imported" href="${practiceHref(r.id)}" title="${esc(r.id)}">가져옴</a>`);
+        }
+        backToList(`<span class="saved-msg">저장했습니다: <code>${esc(r.id)}</code></span> <span class="links">${links}</span>`);
+        return;
+      }
       draft = null;
       previewEl.hidden = true;
       resultsEl.innerHTML = "";
@@ -498,9 +547,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
           <h2>저장했습니다</h2>
           <p><code>${esc(r.id)}</code></p>
           <p class="links">
-            <a class="primary" href="${practiceHref(r.id)}">바로 연습</a>
-            <a href="${readingHref(r.id)}">읽기 다듬기</a>
-            <a href="${folder ? `#/?f=${encodeURIComponent(folder)}` : "#/"}">서재에서 보기</a>
+            ${links}
             <button type="button" data-again>다른 곡 가져오기</button>
           </p>
         </div>`;
@@ -518,6 +565,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
     if (tabBtn) {
       tab = tabBtn.dataset.tab as Tab;
       ++seq;
+      resetView();
       resultsEl.innerHTML = "";
       say("");
       setHash(tab === "vocadb" ? "" : `src=${tab}`);
@@ -535,10 +583,17 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
       return void searchVoca();
     }
     if (t.closest("[data-other-artist]")) return void searchArtists();
+    if (t.closest("[data-back-list]")) return void backToList();
     const song = t.closest<HTMLElement>("[data-song]");
-    if (song) return void openSong(Number(song.dataset.song));
+    if (song) {
+      openedFrom = song.closest("li");
+      return void openSong(Number(song.dataset.song));
+    }
     const page = t.closest<HTMLElement>("[data-page]");
-    if (page) return void openFandom(page.dataset.page!);
+    if (page) {
+      openedFrom = page.closest("li");
+      return void openFandom(page.dataset.page!);
+    }
     if (t.closest(".more")) return void searchVoca(true);
     if (t.closest("[data-fandom-open]")) {
       const q = findEl.querySelector<HTMLInputElement>("input[name=q]")?.value.trim() ?? "";
@@ -659,7 +714,15 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
 
   renderTabs();
   const songQ = Number(query.get("song"));
-  if (Number.isInteger(songQ) && songQ > 0) void openSong(songQ);
+  const listQ = tab === "vocadb" && ((vocaMode === "p" && artist) || vocaQ);
+  if (Number.isInteger(songQ) && songQ > 0 && listQ) {
+    // 새로고침: 목록을 다시 만든 뒤 그 곡을 연다
+    void searchVoca().then(() => {
+      if (disposed) return;
+      openedFrom = resultsEl.querySelector(`[data-song="${songQ}"]`)?.closest("li") ?? null;
+      void openSong(songQ);
+    });
+  } else if (Number.isInteger(songQ) && songQ > 0) void openSong(songQ);
   else if (tab === "fandom" && fandomQ) void openFandom(fandomQ);
   else if (tab === "vocadb" && vocaMode === "p" && artist) void searchVoca();
   else if (tab === "vocadb" && vocaMode === "p" && vocaQ) void searchArtists();
