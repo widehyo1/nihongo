@@ -1,0 +1,73 @@
+import { expect, test } from "@playwright/test";
+
+const ID = "天気.txt";
+// 다른 spec도 天気.txt를 쓰므로 고친 읽기를 매번 되돌린다.
+test.afterEach(async ({ request }) => {
+  const t = (await (await request.get(`/api/texts/${encodeURIComponent(ID)}`)).json()) as {
+    sha1: string;
+    lines: { segments: { span: [number, number] }[] }[];
+  };
+  for (const [line, l] of t.lines.entries()) {
+    const end = l.segments.at(-1)!.span[1];
+    const res = await request.put(`/api/texts/${encodeURIComponent(ID)}/reading`, {
+      data: { sha1: t.sha1, line, start: 0, end, reading: null },
+    });
+    expect(res.ok()).toBe(true);
+  }
+});
+
+test("읽기를 고치고(범위 합치기 포함) 연습 화면의 목표에 반영된다", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(`li[data-id="${ID}"] a.reading-link`).click();
+  const row = page.locator('.rline[data-line="0"]');
+  await expect(row).toContainText("今日");
+
+  // 良 + い 를 합쳐 よい
+  await row.locator(".seg", { hasText: "良" }).click();
+  await row.locator(".seg", { hasText: /^い$/ }).click({ modifiers: ["Shift"] });
+  await expect(page.locator(".sel-surface")).toHaveText("良い");
+  await page.getByLabel("읽기").fill("よい");
+  await page.keyboard.press("Enter");
+  await expect(row.locator(".seg.user")).toHaveText("良いよい");
+
+  // 今日 → こんにち
+  await row.locator(".seg", { hasText: "今日" }).click();
+  await page.getByLabel("읽기").fill("コンニチ");
+  await page.keyboard.press("Enter");
+  await expect(row.locator(".seg.user", { hasText: "今日" }).locator("rt")).toHaveText("こんにち");
+
+  // 연습 화면: 고친 읽기로 판정한다
+  await page.getByRole("link", { name: "연습하기" }).click();
+  await expect(page.getByTestId("status")).toBeVisible();
+  await expect(page.locator(".line.current .src rt").first()).toHaveText("こんにち");
+  await page.keyboard.type("konnnichihayoitenkidesu.");
+  await expect(page.getByTestId("status")).toHaveAttribute("data-accuracy", "100.00");
+});
+
+test("가나가 아닌 읽기는 저장되지 않고, 원래대로 되돌릴 수 있다", async ({ page }) => {
+  await page.goto(`/#/reading/${encodeURIComponent(ID)}`);
+  const row = page.locator('.rline[data-line="0"]');
+  await row.locator(".seg", { hasText: "今日" }).click();
+  await page.getByLabel("읽기").fill("kyou");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("가나");
+
+  await page.getByLabel("읽기").fill("こんにち");
+  await page.keyboard.press("Enter");
+  await expect(row.locator(".seg.user")).toHaveCount(1);
+  await row.locator(".seg.user").click();
+  await page.getByRole("button", { name: "원래대로" }).click();
+  await expect(row.locator(".seg.user")).toHaveCount(0);
+  await expect(row.locator(".seg", { hasText: "今日" }).locator("rt")).toHaveText("きょう");
+});
+
+test("연습을 시작하면 읽기 고치기 링크가 숨고, 결과 화면에서 다시 들어갈 수 있다", async ({ page }) => {
+  await page.goto(`/#/practice/${encodeURIComponent(ID)}?mode=free&input=romaji`);
+  const link = page.locator("footer .reading-link");
+  await expect(link).toBeVisible();
+  await page.keyboard.type("k");
+  await expect(link).toBeHidden();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("result").getByRole("link", { name: "읽기 고치기" }).click();
+  await expect(page.locator(".reading .rline").first()).toBeVisible();
+});

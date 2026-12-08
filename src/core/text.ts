@@ -6,8 +6,18 @@ import { unitStrokes } from "./metrics.ts";
 import { isAsciiPrintable, isHiragana, toHiragana } from "./kana.ts";
 
 /** 표시 단위. 루비가 있는 한자 덩어리 하나, 또는 한 글자. */
-/** ruby: 후리가나를 표시한다. auto: 읽기를 자동으로 채웠다(읽기 파일 또는 형태소 분석). */
-export type Segment = { surface: string; reading: string; ruby: boolean; auto?: boolean };
+/**
+ * ruby: 후리가나를 표시한다. auto: 읽기를 자동으로 채웠다(읽기 파일 또는 형태소 분석).
+ * user: 사용자가 고친 읽기. span: 자동으로 채운 기본 줄에서의 Segment 범위 [start, end) (읽기 편집용).
+ */
+export type Segment = {
+  surface: string;
+  reading: string;
+  ruby: boolean;
+  auto?: boolean;
+  user?: boolean;
+  span?: [number, number];
+};
 export type Line = { segments: Segment[] };
 export type Document = { title: string; lines: Line[] };
 

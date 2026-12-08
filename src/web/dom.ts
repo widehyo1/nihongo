@@ -24,3 +24,7 @@ export function preferredInput(): "romaji" | "ime" | null {
 export function setPreferredInput(v: "romaji" | "ime"): void {
   localStorage.setItem(INPUT_KEY, v);
 }
+
+export function readingHref(id: string, line = 0): string {
+  return `#/reading/${encodeURIComponent(id)}${line > 0 ? `?line=${line}` : ""}`;
+}

@@ -1,6 +1,6 @@
 /** 글 목록 화면 (docs/02 §5.1, docs/03 M5). */
 import { type TextEntry, api } from "./api.ts";
-import { esc, practiceHref, preferredInput, setPreferredInput } from "./dom.ts";
+import { esc, practiceHref, preferredInput, readingHref, setPreferredInput } from "./dom.ts";
 
 function item(t: TextEntry): string {
   if (t.error) return `<li class="error">${esc(t.title)} <small>${esc(t.error)}</small></li>`;
@@ -14,7 +14,7 @@ function item(t: TextEntry): string {
   return `<li data-id="${esc(t.id)}">
       <a class="start" href="${practiceHref(t.id)}">${esc(t.title)}</a>
       <small class="meta">${meta.map(esc).join(" · ")}</small>
-      <span class="actions">${resume}<a class="test" href="${practiceHref(t.id, "test")}">検定 5分</a></span>
+      <span class="actions">${resume}<a class="test" href="${practiceHref(t.id, "test")}">検定 5分</a><a class="reading-link" href="${readingHref(t.id)}">읽기</a></span>
     </li>`;
 }
 

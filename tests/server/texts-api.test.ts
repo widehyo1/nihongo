@@ -39,7 +39,7 @@ describe("GET /api/texts/:id", () => {
     const first = body.lines[0]!.segments;
     expect(first.find((s) => s.surface === "今日")?.reading).toBe("きょう");
     const second = body.lines[1]!.segments;
-    expect(second[0]).toEqual({ surface: "明日", reading: "あした", ruby: true });
+    expect(second[0]).toEqual({ surface: "明日", reading: "あした", ruby: true, span: [0, 1] });
     expect(await readdir(join(dataDir, "readings"))).toEqual([`${body.sha1}.json`]);
   });
 
@@ -73,5 +73,39 @@ describe("POST /api/results와 목록 요약", () => {
   it("형식이 틀린 기록은 400", async () => {
     const res = await app.request("/api/results", { method: "POST", body: "{}", headers: { "content-type": "application/json" } });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("PUT /api/texts/:id/reading", () => {
+  const put = (id: string, body: unknown) =>
+    app.request(`/api/texts/${encodeURIComponent(id)}/reading`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  type Body = { sha1: string; lines: Line[] };
+  const get = async (id: string) => (await (await app.request(url(id))).json()) as Body;
+
+  it("범위를 합쳐 읽기를 고치고, 다시 열어도 유지되며, 원래대로 되돌릴 수 있다", async () => {
+    const t = await get("天気.txt");
+    const segs = t.lines[0]!.segments;
+    const ra = segs.findIndex((s) => s.surface === "良");
+    expect(segs[ra + 1]!.surface).toBe("い");
+    const res = await put("天気.txt", { sha1: t.sha1, line: 0, start: ra, end: ra + 2, reading: "ヨイ" });
+    expect(res.status).toBe(200);
+    const again = await get("天気.txt");
+    const merged = again.lines[0]!.segments.find((s) => s.surface === "良い");
+    expect(merged).toMatchObject({ reading: "よい", ruby: true, user: true, span: [ra, ra + 2] });
+
+    await put("天気.txt", { sha1: t.sha1, line: 0, start: ra, end: ra + 1, reading: null });
+    expect((await get("天気.txt")).lines[0]!.segments.some((s) => s.user)).toBe(false);
+  });
+
+  it("글이 바뀌었으면(sha1 다름) 409, 잘못된 읽기·범위는 400", async () => {
+    const t = await get("天気.txt");
+    expect((await put("天気.txt", { sha1: "x", line: 0, start: 0, end: 1, reading: "あ" })).status).toBe(409);
+    expect((await put("天気.txt", { sha1: t.sha1, line: 0, start: 0, end: 1, reading: "abc" })).status).toBe(400);
+    expect((await put("天気.txt", { sha1: t.sha1, line: 9, start: 0, end: 1, reading: "あ" })).status).toBe(400);
+    expect((await put("天気.txt", { sha1: t.sha1, line: 0, start: 2, end: 2, reading: "あ" })).status).toBe(400);
   });
 });

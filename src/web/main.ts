@@ -3,6 +3,7 @@ import "./style.css";
 import { esc } from "./dom.ts";
 import { showList } from "./list.ts";
 import { showPractice } from "./practice.ts";
+import { showReading } from "./reading.ts";
 import { showSettings } from "./settings.ts";
 
 const root = document.querySelector<HTMLElement>("#app")!;
@@ -22,6 +23,10 @@ async function route() {
       const inputQ = q.get("input");
       const input = inputQ === "ime" || inputQ === "romaji" ? inputQ : undefined;
       cleanup = await showPractice(root, decodeURIComponent(m[1]!), mode, from, seg, input);
+    } else if (/^#\/reading\//.test(hash)) {
+      const r = /^#\/reading\/([^?]+)(?:\?line=(\d+))?$/.exec(hash);
+      if (!r) throw new Error("잘못된 주소");
+      cleanup = await showReading(root, decodeURIComponent(r[1]!), Number(r[2] ?? 0));
     } else if (hash === "#/settings") {
       cleanup = await showSettings(root);
     } else {

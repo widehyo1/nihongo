@@ -8,6 +8,7 @@ export type ResultView = {
   totalLines: number;
   prevBestKpm?: number;
   saved: "saving" | "saved" | "skipped" | { error: string };
+  readingHref?: string;
 };
 
 export function renderResult(v: ResultView): string {
@@ -32,6 +33,6 @@ export function renderResult(v: ResultView): string {
       </dl>
       ${typos.length ? `<h3>자주 틀린 글자</h3><ol class="typos">${typos.map(([c, n]) => `<li><b>${esc(c)}</b> ${n}</li>`).join("")}</ol>` : ""}
       <p class="saved"><small>${saved}</small></p>
-      <p>Enter 또는 Esc: 목록 · R: 다시</p>
+      <p>Enter 또는 Esc: 목록 · R: 다시${v.readingHref ? ` · <a href="${v.readingHref}">읽기 고치기</a>` : ""}</p>
     </div>`;
 }

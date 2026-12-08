@@ -85,3 +85,24 @@ small { color: var(--muted); }
 .settings legend { float: left; margin-right: 8px; }
 .settings .msg.ok { color: var(--accent); }
 .status .badge { background: var(--accent); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 0.85em; }
+
+/* M8: 읽기 고치기 */
+.reading header { display: flex; align-items: baseline; gap: 16px; }
+.reading .rlines { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 0; margin-bottom: 80px; }
+.reading .rline { display: flex; gap: 12px; padding: 4px 14px; font-size: 22px; line-height: 2.1; }
+.reading .rline.saved { background: var(--current); }
+.reading .ln { color: var(--muted); font-size: 0.6em; min-width: 2.5em; text-align: right; }
+.reading .seg { cursor: pointer; border-radius: 3px; }
+.reading .seg:hover { outline: 1px solid var(--line); }
+.seg.auto rt { color: #2f6db5; }
+.seg.user rt { color: var(--accent); font-weight: 700; }
+.seg.unread { text-decoration: underline dashed var(--bad); }
+.legend .seg { padding: 0 4px; }
+.legend .seg.auto { color: #2f6db5; }
+.legend .seg.user { color: var(--accent); }
+.legend .seg.unread { color: var(--bad); }
+.reading .seg.selected { background: #fde68a; }
+.edit-panel { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 12px 24px; background: var(--panel); border-top: 2px solid var(--accent); }
+.edit-panel .sel-surface { font-size: 1.4em; font-weight: 700; }
+.edit-panel .reading-input { font-size: 1.2em; width: 14em; }
+.practice footer .reading-link { margin-left: 12px; }

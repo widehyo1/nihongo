@@ -7,7 +7,7 @@ import { type InputMode, type Mode, type Session, createSession, dispatch, snaps
 import { summarize } from "../core/summary.ts";
 import { type Segment, buildTargetIme } from "../core/text.ts";
 import { api } from "./api.ts";
-import { esc, fmtTime, preferredInput } from "./dom.ts";
+import { esc, fmtTime, preferredInput, readingHref } from "./dom.ts";
 import { canvasMeasure, layoutLines } from "./layout.ts";
 import { type ResultView, renderResult } from "./result.ts";
 
@@ -59,7 +59,8 @@ export async function showPractice(
       <div class="ime-warn" hidden>IME가 켜져 있습니다. 로마자 입력 모드에서는 IME를 끄세요.</div>
       <div class="mode-note"><small>입력: ${ime ? "IME 확정 비교 (변환해서 확정한 글자를 원문과 비교)" : "로마자 직접 입력"}</small></div>
       <div class="lines"></div>
-      <footer>Enter 다음 줄 · Backspace 지우기 · Esc 그만두기(결과 저장)</footer>
+      <footer>Enter 다음 줄 · Backspace 지우기 · Esc 그만두기(결과 저장)
+        <a class="reading-link" href="${readingHref(id, startLine)}">읽기 고치기</a></footer>
       <div class="overlay" hidden></div>
     </section>`;
   const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
@@ -139,7 +140,15 @@ export async function showPractice(
   /** 끝났을 때 한 번: 결과를 만들고 기록을 저장한다. */
   async function onFinished() {
     const summary = summarize(session);
-    result = { title: text.title, summary, totalLines: layout.lines.length, prevBestKpm, saved: "saving" };
+    const editLine = session.lineIdx < layout.lines.length ? positionOf(session.lineIdx).line : startLine;
+    result = {
+      title: text.title,
+      summary,
+      totalLines: layout.lines.length,
+      prevBestKpm,
+      saved: "saving",
+      readingHref: readingHref(id, editLine),
+    };
     if (session.startedAt === null || session.history.length === 0) {
       result.saved = "skipped";
       showResult();
@@ -173,6 +182,8 @@ export async function showPractice(
 
   function render() {
     const snap = renderStatus(performance.now());
+    // 읽기 고치기는 시작 전에만(친 뒤에 목표가 바뀌면 판정이 어긋난다). 끝난 뒤에는 결과 화면의 링크를 쓴다.
+    $<HTMLElement>("footer .reading-link").hidden = session.startedAt !== null;
     if (snap.finished) return;
     const start = (snap.page - 1) * per;
     if (renderedPage !== snap.page) {

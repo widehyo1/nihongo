@@ -65,6 +65,19 @@ export const api = {
   config: () => getJson<ClientConfig>("/api/config"),
   texts: () => getJson<TextEntry[]>("/api/texts"),
   text: (id: string) => getJson<TextBody>(`/api/texts/${encodeURIComponent(id)}`),
+  putReading: async (
+    id: string,
+    body: { sha1: string; line: number; start: number; end: number; reading: string | null },
+  ): Promise<TextBody> => {
+    const res = await fetch(`/api/texts/${encodeURIComponent(id)}/reading`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const out = (await res.json()) as TextBody & { error?: string };
+    if (!res.ok) throw new Error(out.error ?? `읽기 저장 실패: ${res.status}`);
+    return out;
+  },
   putConfig: async (patch: ConfigPatch) => {
     const res = await fetch("/api/config", {
       method: "PUT",

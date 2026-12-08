@@ -8,6 +8,9 @@ import { type Config, ConfigError, configPath, resolvedPaths, saveConfig, valida
 import { type LoadedText, NotFoundError, PathError, readText, scanTexts } from "./library.ts";
 import { type ReadingProvider, fillLine, kuromojiProvider } from "./reading.ts";
 import { ValidationError, appendResult, readSummaries, validateResult } from "./store.ts";
+import { applyEdits, loadEdits, saveEdits, upsertEdit, validateReading } from "./readingEdits.ts";
+
+export class ConflictError extends Error {}
 
 type ReadingCache = { version: 1; sha1: string; readingKey: string; provider: string; lines: Line[] };
 
@@ -27,7 +30,7 @@ async function linesWithReading(t: LoadedText, dataDir: string, getProvider: () 
   const key = readingKey(t, provider.name);
   try {
     const cached = JSON.parse(await readFile(path, "utf8")) as ReadingCache;
-    if (cached.version === CACHE_VERSION && cached.readingKey === key) return cached.lines;
+    if (cached.version === CACHE_VERSION && cached.readingKey === key) return { lines: cached.lines, key };
   } catch {
     // 캐시 없음 또는 손상 → 새로 만든다
   }
@@ -39,7 +42,14 @@ async function linesWithReading(t: LoadedText, dataDir: string, getProvider: () 
   const tmp = `${path}.${process.pid}.tmp`;
   await writeFile(tmp, JSON.stringify(body));
   await rename(tmp, path);
-  return lines;
+  return { lines, key };
+}
+
+/** 자동으로 채운 기본 줄에 사용자 편집을 적용한 줄. */
+async function linesForClient(t: LoadedText, dataDir: string, getProvider: () => Promise<ReadingProvider>) {
+  const { lines, key } = await linesWithReading(t, dataDir, getProvider);
+  const edits = await loadEdits(dataDir, t.sha1, key);
+  return { lines: applyEdits(lines, edits), base: lines, key, edits };
 }
 
 export function createApp(
@@ -56,6 +66,7 @@ export function createApp(
       return c.json({ error: err.message }, 400);
     }
     if (err instanceof NotFoundError) return c.json({ error: `없음: ${err.message}` }, 404);
+    if (err instanceof ConflictError) return c.json({ error: err.message }, 409);
     console.error(err);
     return c.json({ error: "서버 오류" }, 500);
   });
@@ -132,10 +143,35 @@ export function createApp(
     return c.json({ ok: true }, 201);
   });
 
+  // 읽기 편집: { sha1, line, start, end, reading } — reading이 null이면 원래대로.
+  // 경로가 /reading으로 끝나므로 아래 GET /api/texts/:id보다 먼저 등록한다.
+  app.put("/api/texts/:id{.+}/reading", async (c) => {
+    const id = c.req.param("id");
+    let body: Record<string, unknown>;
+    try {
+      body = (await c.req.json()) as Record<string, unknown>;
+    } catch {
+      throw new ValidationError("JSON이 아닙니다");
+    }
+    const t = await readText(paths.textsDir, id);
+    if (body.sha1 !== t.sha1) throw new ConflictError("글이 바뀌었습니다. 다시 열어 주세요");
+    const { base, key, edits } = await linesForClient(t, paths.dataDir, getProvider);
+    const { line, start, end } = body;
+    const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
+    if (!isInt(line) || !isInt(start) || !isInt(end) || line < 0 || line >= base.length) {
+      throw new ValidationError("줄·범위가 잘못되었습니다");
+    }
+    if (start < 0 || end > base[line]!.segments.length || start >= end) throw new ValidationError("범위가 잘못되었습니다");
+    const reading = body.reading === null ? null : validateReading(body.reading);
+    await saveEdits(paths.dataDir, t.sha1, key, upsertEdit(edits, { line, start, end, reading }));
+    const after = await linesForClient(t, paths.dataDir, getProvider);
+    return c.json({ id, title: t.doc.title, sha1: t.sha1, lines: after.lines });
+  });
+
   app.get("/api/texts/:id{.+}", async (c) => {
     const id = c.req.param("id");
     const t = await readText(paths.textsDir, id);
-    const lines = await linesWithReading(t, paths.dataDir, getProvider);
+    const { lines } = await linesForClient(t, paths.dataDir, getProvider);
     return c.json({ id, title: t.doc.title, sha1: t.sha1, lines });
   });
 
