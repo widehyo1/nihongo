@@ -6,7 +6,7 @@
  */
 import "./kanji.css";
 import { DictMissingError, type KanjiSummary, type SourceInfo, dictApi, gradeLabel, kankenLabel } from "../dict-api.ts";
-import { createDictPanel } from "../dictPanel.ts";
+import { createSidePanel } from "../sidePanel.ts";
 import { esc, readingHref } from "../dom.ts";
 
 type By = "kanken" | "grade";
@@ -145,7 +145,7 @@ async function showCard(root: HTMLElement, char: string): Promise<() => void> {
     </section>`;
 
   // 단어를 누르면 사전 패널(06 §4.4)
-  const dict = createDictPanel();
+  const dict = createSidePanel();
   document.body.append(dict.el);
   const onClick = (e: Event) => {
     const b = (e.target as Element).closest<HTMLElement>(".kanji-word");

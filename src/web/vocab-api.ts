@@ -68,7 +68,7 @@ const handled = new WeakSet<Event>();
 export async function handleAddVocab(e: Event): Promise<VocabWord | null> {
   if (handled.has(e)) return null;
   handled.add(e);
-  const d = (e as CustomEvent<DictAddVocabDetail & { meaning?: string }>).detail;
+  const d = (e as CustomEvent<DictAddVocabDetail>).detail;
   if (!d?.key) return null;
   try {
     const out = await vocabApi.add({
@@ -76,7 +76,13 @@ export async function handleAddVocab(e: Event): Promise<VocabWord | null> {
       ...(d.meaning ? { meaning: d.meaning } : {}),
       context: d.context ? { textId: d.context.textId, line: d.context.line, ...(d.context.text ? { text: d.context.text } : {}) } : null,
     });
-    toast(out.created ? `단어장에 넣었습니다: ${out.word.word}` : `이미 단어장에 있습니다: ${out.word.word}`);
+    toast(
+      out.created
+        ? `단어장에 넣었습니다: ${out.word.word}${d.meaning ? ` — ${d.meaning}` : ""}`
+        : d.meaning
+          ? `뜻을 바꿨습니다: ${out.word.word} — ${d.meaning}`
+          : `이미 단어장에 있습니다: ${out.word.word}`,
+    );
     return out.word;
   } catch (err) {
     toast(`단어장에 넣지 못했습니다: ${(err as Error).message}`, true);

@@ -5,7 +5,8 @@
  * - 복습은 학습 화면(05)의 vocab 덱으로 간다: #/study?deck=vocab
  */
 import "./vocab.css";
-import { DICT_ADD_VOCAB, createDictPanel } from "../dictPanel.ts";
+import { DICT_ADD_VOCAB } from "../dictPanel.ts";
+import { createSidePanel } from "../sidePanel.ts";
 import { esc, readingHref } from "../dom.ts";
 import { type VocabItem, type VocabSentence, handleAddVocab, toast, vocabApi } from "../vocab-api.ts";
 
@@ -117,7 +118,7 @@ function sentenceHtml(s: VocabSentence, word: string): string {
 
 async function showWord(root: HTMLElement, key: string): Promise<() => void> {
   root.innerHTML = `<section class="vocab-page"><p><a href="#/vocab">← 단어장</a></p><p><small>불러오는 중…</small></p></section>`;
-  const dict = createDictPanel();
+  const dict = createSidePanel();
   document.body.append(dict.el);
   const cleanup = () => dict.el.remove();
   dict.el.addEventListener(DICT_ADD_VOCAB, (e) => {

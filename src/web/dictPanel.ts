@@ -3,7 +3,9 @@
  * - 표제어·읽기·품사 → 뜻 탭 일한·일일·일영. 일한이 없으면 글자마다 상용한자 훈음으로 보완(06 §6.3-3).
  * - 뜻풀이 속 단어도 눌러 이어 찾는다. 패널 안에 뒤로 가기가 있다(06 §6.3-2).
  * - 외부 사전은 새 창으로 열기만 한다. 내용을 가져오지 않는다(06 §6.3-4).
- * - [단어장에 넣기]는 'dict-add-vocab' CustomEvent(detail {key, word, reading, context})를 낸다. 동작은 T17이 단다.
+ * - [단어장에 넣기]는 'dict-add-vocab' CustomEvent(detail {key, word, reading, context, meaning?})를 낸다. 동작은 T17(vocab-api.ts).
+ *   뜻풀이마다 [＋]를 누르면 그 뜻을 meaning으로 실어 넣는다. 없으면 서버가 사전 첫 뜻을 쓴다.
+ * - 옆 패널(sidePanel.ts) 안에 들어갈 때는 class 'embedded'로 고정 위치를 풀고 머리의 닫기를 숨긴다.
  * 연습 중에는 열지 않는다(06 §9-1). 여는 쪽이 지킨다.
  */
 import "./dictPanel.css";
@@ -12,7 +14,8 @@ import { esc, readingHref } from "./dom.ts";
 
 /** 줄 주소(06 §5.2). text는 그 줄 글자열(단어장 문맥) */
 export type DictContext = { textId: string; line: number; text?: string };
-export type DictAddVocabDetail = { key: string; word: string; reading: string; context: DictContext | null };
+/** meaning: 사용자가 고른 뜻 한 줄(없으면 서버가 사전 첫 뜻) */
+export type DictAddVocabDetail = { key: string; word: string; reading: string; context: DictContext | null; meaning?: string };
 
 export type DictPanel = {
   el: HTMLElement;
@@ -138,6 +141,7 @@ export function createDictPanel(onClose: () => void = () => {}): DictPanel {
       </p>
       <div class="dict-actions">
         <button type="button" class="dict-add" ${r.key ? "" : 'disabled title="읽기를 몰라 넣을 수 없습니다"'}>단어장에 넣기</button>
+        ${r.key ? `<small>뜻 옆 ＋를 누르면 그 뜻으로 넣습니다</small>` : ""}
       </div>
       <div class="dict-tabs" role="tablist">${TABS.map((k) => {
         const n = byKind(k)?.entries.length ?? 0;
@@ -159,13 +163,29 @@ export function createDictPanel(onClose: () => void = () => {}): DictPanel {
     void linkSenses();
   }
 
+  /** 지금 단어를 단어장에 넣을 수 있는지(읽기를 알아야 열쇠가 생긴다) */
+  const canAdd = () => Boolean(current?.key);
+
+  function addVocab(meaning?: string) {
+    if (!current?.key) return;
+    const reading = current.key.slice(current.key.indexOf("|") + 1);
+    const detail: DictAddVocabDetail = { key: current.key, word: current.word, reading, context, ...(meaning ? { meaning } : {}) };
+    el.dispatchEvent(new CustomEvent<DictAddVocabDetail>(DICT_ADD_VOCAB, { bubbles: true, detail }));
+  }
+
   function entryHtml(e: DictEntry): string {
     return `
       <li class="dict-entry">
         <div><span lang="ja">${esc(e.word)}</span>${e.reading ? ` <span lang="ja">【${esc(e.reading)}】</span>` : ""}
           ${e.pos ? `<small>${esc(e.pos)}</small>` : ""}${e.match === "variant" ? ` <small>(送り仮名 변형)</small>` : ""}
           <a class="dict-src" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" title="원문">↗</a></div>
-        <ol>${e.senses.map((s) => `<li class="dict-sense">${esc(s)}</li>`).join("")}</ol>
+        <ol>${e.senses
+          .map(
+            (s) => `<li class="dict-sense-row"><span class="dict-sense">${esc(s)}</span>${
+              canAdd() ? `<button type="button" class="dict-pick" data-meaning="${esc(s)}" title="이 뜻으로 단어장에 넣기" aria-label="이 뜻으로 단어장에 넣기">＋</button>` : ""
+            }</li>`,
+          )
+          .join("")}</ol>
       </li>`;
   }
 
@@ -235,11 +255,12 @@ export function createDictPanel(onClose: () => void = () => {}): DictPanel {
       go({ word: link.dataset.word!, reading: link.dataset.reading || null });
       return;
     }
-    if (t.closest(".dict-add") && current?.key) {
-      const reading = current.key.slice(current.key.indexOf("|") + 1);
-      const detail: DictAddVocabDetail = { key: current.key, word: current.word, reading, context };
-      el.dispatchEvent(new CustomEvent<DictAddVocabDetail>(DICT_ADD_VOCAB, { bubbles: true, detail }));
+    const pick = t.closest<HTMLElement>(".dict-pick");
+    if (pick) {
+      addVocab(pick.dataset.meaning);
+      return;
     }
+    if (t.closest(".dict-add")) addVocab();
   });
   back.addEventListener("click", () => {
     if (history.length <= 1) return;
@@ -269,8 +290,18 @@ export function createDictPanel(onClose: () => void = () => {}): DictPanel {
       context = ctx ?? null;
       history.length = 0;
       el.hidden = false;
-      go({ word, reading: reading ?? null });
-      el.focus({ preventScroll: true });
+      if (word) {
+        go({ word, reading: reading ?? null });
+        el.focus({ preventScroll: true });
+      } else {
+        // 빈 사전: 검색 칸만 (옆 패널의 사전 탭을 처음 열 때)
+        seq++;
+        current = null;
+        back.disabled = true;
+        qInput.value = "";
+        body.innerHTML = `<p><small>단어를 입력하거나, 글에서 단어를 누르세요</small></p>`;
+        qInput.focus({ preventScroll: true });
+      }
     },
     close,
     isOpen: () => !el.hidden,

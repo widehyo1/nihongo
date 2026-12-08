@@ -8,9 +8,9 @@ import { type InputMode, type Mode, type Session, createSession, dispatch, snaps
 import { summarize } from "../core/summary.ts";
 import { type Segment, buildTargetIme } from "../core/text.ts";
 import { api } from "./api.ts";
-import { DICT_ADD_VOCAB, type DictPanel, createDictPanel } from "./dictPanel.ts";
+import { DICT_ADD_VOCAB } from "./dictPanel.ts";
 import { esc, fmtTime, preferredInput, readingHref } from "./dom.ts";
-import { createKanaPanel } from "./kana.ts";
+import { createSidePanel } from "./sidePanel.ts";
 import { canvasMeasure, layoutLines } from "./layout.ts";
 import { missedPlaces, missedWords } from "./missed.ts";
 import { type ResultView, renderResult } from "./result.ts";
@@ -20,9 +20,10 @@ import { handleAddVocab, toast, vocabApi } from "./vocab-api.ts";
 /** 입력 줄 글꼴 비율(style.css의 .typed font-size와 맞춘다). 읽기 폭이 입력 줄에 들어가도록 줄 나누기에 쓴다. */
 const INPUT_SCALE = 0.8;
 
+/** 원문 줄. Segment마다 data-s(화면 줄 안 번호)를 달아, 시작 전에 단어를 눌러 사전을 열 수 있게 한다 */
 function srcHtml(segs: Segment[]): string {
   return segs
-    .map((s) => (s.ruby ? `<ruby>${esc(s.surface)}<rt>${esc(s.reading)}</rt></ruby>` : esc(s.surface)))
+    .map((s, i) => (s.ruby ? `<ruby data-s="${i}">${esc(s.surface)}<rt>${esc(s.reading)}</rt></ruby>` : `<span data-s="${i}">${esc(s.surface)}</span>`))
     .join("");
 }
 
@@ -55,6 +56,7 @@ export async function showPractice(
       <div class="mode-note"><small>입력: ${ime ? "IME 확정 비교 (변환해서 확정한 글자를 원문과 비교)" : "로마자 직접 입력"}</small></div>
       <div class="lines"></div>
       <footer>Enter 다음 줄 · Backspace 지우기 · Esc 그만두기(결과 저장) · Tab 가나 입력표
+        <span class="dict-hint">· 시작 전에 단어를 누르면 사전</span>
         <a class="reading-link" href="${readingHref(id, startLine)}">읽기 고치기</a></footer>
       <div class="overlay" hidden></div>
     </section>`;
@@ -109,13 +111,18 @@ export async function showPractice(
   imeInput.spellcheck = false;
   imeInput.setAttribute("aria-label", "입력");
   let composing = false;
-  const kana = createKanaPanel(() => {
+  // 옆 패널: 가나 입력표 + 사전 탭(T14). 사전은 시작 전·결과 화면에서만(06 §9-1)
+  const side = createSidePanel(() => {
     if (ime && session.finishedAt === null) imeInput.focus();
   });
-  root.querySelector(".practice")!.append(kana.el);
+  root.querySelector(".practice")!.append(side.el);
+  side.el.addEventListener(DICT_ADD_VOCAB, async (ev) => {
+    const word = await handleAddVocab(ev);
+    if (word) markAdded(word.key);
+  });
   $<HTMLButtonElement>(".kana-toggle").addEventListener("click", (e) => {
     (e.currentTarget as HTMLButtonElement).blur();
-    kana.toggle();
+    side.toggleKana();
   });
   let renderedPage = -1;
   let result: ResultView | null = null;
@@ -197,7 +204,6 @@ export async function showPractice(
   }
 
   /** 결과 화면의 사전 패널. 처음 누를 때 만든다 */
-  let dict: DictPanel | null = null;
   const added = new Set<string>();
   const lineText = (line: number) => (text.lines[line]?.segments ?? []).map((s) => s.surface).join("");
   function markAdded(key: string) {
@@ -212,15 +218,7 @@ export async function showPractice(
     if (!w) return;
     const context = { textId: id, line: w.line, text: lineText(w.line) };
     if (btn.classList.contains("missed-dict")) {
-      if (!dict) {
-        dict = createDictPanel();
-        dict.el.addEventListener(DICT_ADD_VOCAB, async (ev) => {
-          const word = await handleAddVocab(ev);
-          if (word) markAdded(word.key);
-        });
-        document.body.append(dict.el);
-      }
-      dict.open(w.word, context, w.reading);
+      side.open(w.word, context, w.reading);
       return;
     }
     btn.disabled = true;
@@ -238,6 +236,10 @@ export async function showPractice(
     const snap = renderStatus(performance.now());
     // 읽기 고치기는 시작 전에만(친 뒤에 목표가 바뀌면 판정이 어긋난다). 끝난 뒤에는 결과 화면의 링크를 쓴다.
     $<HTMLElement>("footer .reading-link").hidden = session.startedAt !== null;
+    // 사전은 연습 중에 열지 않는다(06 §9-1). 시작하면 사전 탭을 닫고 막는다.
+    const dictOk = session.startedAt === null || session.finishedAt !== null;
+    side.setDictAllowed(dictOk);
+    $<HTMLElement>("footer .dict-hint").hidden = session.startedAt !== null;
     if (snap.finished) return;
     const start = (snap.page - 1) * per;
     if (renderedPage !== snap.page) {
@@ -306,13 +308,13 @@ export async function showPractice(
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    // 결과 화면의 사전 패널 안 키(찾기 칸 입력 등)는 패널 몫이다
-    if (dict?.isOpen() && dict.el.contains(e.target as Node)) return;
+    // 옆 패널 안 키(사전 찾기 칸 입력 등)는 패널 몫이다
+    if (side.isOpen() && side.el.contains(e.target as Node)) return;
     // 가나 입력표 열기·닫기: Tab(또는 F1. Mac은 fn+F1). 연습 상태(시간 포함)는 건드리지 않는다.
     // IME 조합 중의 Tab은 IME 몫이라 열지 않는다.
     if (e.key === "F1" || (e.key === "Tab" && !e.shiftKey && !e.isComposing && !composing)) {
       e.preventDefault();
-      kana.toggle();
+      side.toggleKana();
       return;
     }
     const warn = $<HTMLElement>(".ime-warn");
@@ -390,6 +392,35 @@ export async function showPractice(
   };
   root.addEventListener("click", refocus);
 
+  // 시작 전: 원문 단어를 누르면 사전(T14). 단어 경계는 T10 단어 색인이 정한다.
+  linesEl.addEventListener("click", async (e) => {
+    if (session.startedAt !== null) return;
+    const segEl = (e.target as Element).closest<HTMLElement>("[data-s]");
+    const row = segEl?.closest(".line");
+    if (!segEl || !row) return;
+    const k = [...linesEl.querySelectorAll(".line")].indexOf(row);
+    const snap = snapshot(session, performance.now());
+    const displayIdx = (snap.page - 1) * per + k;
+    const d = layout.lines[displayIdx];
+    if (!d) return;
+    const seg = d.segments[Number(segEl.dataset.s)];
+    const line = startLine + d.source;
+    const lineSegs = text.lines[line]?.segments ?? [];
+    const segIdx = seg ? lineSegs.indexOf(seg) : -1;
+    if (segIdx < 0) return;
+    const offset = lineSegs.slice(0, segIdx).reduce((n, s) => n + [...s.surface].length, 0);
+    const context = { textId: id, line, text: lineText(line) };
+    try {
+      const r = await fetch(`/api/words/at?id=${encodeURIComponent(id)}&line=${line}&offset=${offset}`);
+      const j = (await r.json()) as { word: { basic?: string; reading?: string; surface?: string } | null };
+      if (session.startedAt !== null) return; // 기다리는 사이 시작했다
+      const w = j.word;
+      side.open(w?.basic || w?.surface || seg!.surface, context, w?.reading ?? null);
+    } catch {
+      side.open(seg!.surface, context, null);
+    }
+  });
+
   const timer = setInterval(() => {
     if (session.finishedAt !== null) return;
     const next = dispatch(session, { type: "tick" }, performance.now());
@@ -402,6 +433,6 @@ export async function showPractice(
   return () => {
     clearInterval(timer);
     window.removeEventListener("keydown", onKey);
-    dict?.el.remove();
+    side.el.remove();
   };
 }

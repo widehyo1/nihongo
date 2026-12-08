@@ -10,7 +10,8 @@
  */
 import type { Segment } from "../core/text.ts";
 import { type TextBody, api } from "./api.ts";
-import { DICT_ADD_VOCAB, createDictPanel } from "./dictPanel.ts";
+import { DICT_ADD_VOCAB } from "./dictPanel.ts";
+import { createSidePanel } from "./sidePanel.ts";
 import { esc, practiceHref } from "./dom.ts";
 import { type VocabMark, handleAddVocab, vocabApi } from "./vocab-api.ts";
 
@@ -101,8 +102,8 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   const bulkText = $<HTMLButtonElement>(".bulk-text");
   const bulkAll = $<HTMLButtonElement>(".bulk-all");
   const bulkMsg = $<HTMLElement>(".bulk-msg");
-  /** 사전 패널(T14). 닫으면 읽기 칸으로 초점을 돌린다 */
-  const dict = createDictPanel(() => {
+  /** 옆 패널: 사전 + 가나 입력표 탭(T14). 닫으면 읽기 칸으로 초점을 돌린다 */
+  const dict = createSidePanel(() => {
     if (sel) input.focus();
   });
   document.body.append(dict.el);

@@ -4,11 +4,12 @@ test("연습 중 Tab으로 가나 입력표를 열고 닫는다. 연 동안에�
   await page.goto("/");
   await page.getByRole("link", { name: /今日の天気/ }).click();
   await expect(page.getByTestId("status")).toBeVisible();
-  const panel = page.getByRole("complementary", { name: "가나 입력표" });
+  const panel = page.locator(".side-panel");
   await expect(panel).toBeHidden();
 
   await page.keyboard.press("Tab");
   await expect(panel).toBeVisible();
+  await expect(panel.getByRole("tab", { name: /가나 입력표/ })).toHaveAttribute("aria-selected", "true");
   await expect(panel.frameLocator("iframe").getByRole("heading", { name: "청음" })).toBeVisible();
   await expect(panel.frameLocator("iframe").locator("#seion td").first()).toContainText("あ");
 
@@ -17,7 +18,7 @@ test("연습 중 Tab으로 가나 입력표를 열고 닫는다. 연 동안에�
 
   await page.keyboard.press("F1");
   await expect(panel).toBeHidden();
-  await page.getByRole("button", { name: /입력표/ }).click();
+  await page.locator(".status .kana-toggle").click();
   await expect(panel).toBeVisible();
 });
 

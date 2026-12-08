@@ -14,7 +14,7 @@ test("읽기 화면에서 단어를 골라 사전 패널을 열고 단어장에 
   await row.locator(".seg", { hasText: "激" }).first().click();
   await page.locator(".edit-panel .dict-open").click();
 
-  const panel = page.locator(".dict-panel");
+  const panel = page.locator(".side-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator(".dict-word")).toHaveText("激怒");
   await expect(panel.locator(".dict-reading")).toHaveText("げきど");
@@ -23,7 +23,7 @@ test("읽기 화면에서 단어를 골라 사전 패널을 열고 단어장에 
   await expect(panel.locator(".dict-sources")).toContainText("CC BY-SA");
   await expect(panel.locator(".dict-kanji-list")).toContainText("격할 격");
 
-  await panel.getByRole("button", { name: "단어장에 넣기" }).click();
+  await panel.getByRole("button", { name: "단어장에 넣기", exact: true }).click();
   await expect(page.locator(".vocab-toast")).toContainText("단어장에 넣었습니다: 激怒");
   // 단어장 단어 밑줄
   await expect(row.locator(".seg.vocab-mark").first()).toBeVisible();
