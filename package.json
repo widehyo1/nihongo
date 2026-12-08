@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "app": "just -g mac app",
+    "app:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/install-shortcut.ps1",
     "import:dict": "node tools/import-dict.ts"
   },
   "dependencies": {
