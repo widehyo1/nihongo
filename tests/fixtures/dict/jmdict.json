@@ -1,0 +1,15 @@
+{
+"version": "3.6.2",
+"languages": ["eng"],
+"commonOnly": true,
+"dictDate": "2026-12-07",
+"tags": {"n": "noun (common) (futsuumeishi)"},
+"words": [
+{"id":"1253700","kanji":[{"common":true,"text":"激怒","tags":[]}],"kana":[{"common":true,"text":"げきど","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["n","vs","vi"],"appliesToKanji":["*"],"appliesToKana":["*"],"related":[],"antonym":[],"field":[],"dialect":[],"misc":[],"info":[],"languageSource":[],"gloss":[{"lang":"eng","gender":null,"type":null,"text":"rage"},{"lang":"eng","gender":null,"type":null,"text":"fury"}]}]},
+{"id":"1758400","kanji":[{"common":true,"text":"終わる","tags":[]},{"common":false,"text":"終る","tags":["io"]}],"kana":[{"common":true,"text":"おわる","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["v5r","vi"],"appliesToKanji":["*"],"appliesToKana":["*"],"related":[],"antonym":[],"field":[],"dialect":[],"misc":[],"info":[],"languageSource":[],"gloss":[{"lang":"eng","gender":null,"type":null,"text":"to end"},{"lang":"eng","gender":null,"type":null,"text":"to finish"}]}]},
+{"id":"1586770","kanji":[{"common":true,"text":"有難う","tags":["rK"]}],"kana":[{"common":true,"text":"ありがとう","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["int"],"appliesToKanji":["*"],"appliesToKana":["*"],"related":[],"antonym":[],"field":[],"dialect":[],"misc":["uk"],"info":[],"languageSource":[],"gloss":[{"lang":"eng","gender":null,"type":null,"text":"thank you"}]}]},
+{"id":"1394400","kanji":[{"common":true,"text":"騒ぐ","tags":[]}],"kana":[{"common":true,"text":"さわぐ","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["v5g","vi"],"appliesToKanji":["*"],"appliesToKana":["*"],"related":[],"antonym":[],"field":[],"dialect":[],"misc":[],"info":[],"languageSource":[],"gloss":[{"lang":"eng","gender":null,"type":null,"text":"to make noise"}]}]},
+{"id":"1394410","kanji":[{"common":true,"text":"騒音","tags":[]}],"kana":[{"common":true,"text":"そうおん","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["n"],"appliesToKanji":["*"],"appliesToKana":["*"],"related":[],"antonym":[],"field":[],"dialect":[],"misc":[],"info":[],"languageSource":[],"gloss":[{"lang":"eng","gender":null,"type":null,"text":"noise"}]}]},
+{"id":"2000010","kanji":[],"kana":[{"common":true,"text":"コーヒー","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["n"],"appliesToKanji":["*"],"appliesToKana":["*"],"related":[],"antonym":[],"field":[],"dialect":[],"misc":[],"info":[],"languageSource":[],"gloss":[{"lang":"eng","gender":null,"type":null,"text":"coffee"}]}]}
+]
+}

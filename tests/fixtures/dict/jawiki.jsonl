@@ -1,0 +1,10 @@
+{"word": "激怒", "lang_code": "ja", "lang": "日本語", "pos": "noun", "pos_title": "名詞", "forms": [{"form": "げきど", "tags": ["transliteration"]}], "senses": [{"glosses": ["激しく怒ること。"], "id": "ja-激怒-ja-noun-1"}]}
+{"word": "激怒", "lang_code": "ja", "lang": "日本語", "pos": "verb", "pos_title": "動詞", "forms": [{"form": "げきど", "tags": ["transliteration"]}, {"form": "激怒し", "tags": ["sa-row", "irregular", "imperfective"]}], "senses": [{"glosses": ["激しく怒る。"], "id": "ja-激怒-ja-verb-1"}]}
+{"word": "終わる", "lang_code": "ja", "lang": "日本語", "pos": "verb", "pos_title": "動詞", "forms": [{"form": "おわる", "tags": ["transliteration"]}], "senses": [{"glosses": ["続いていた物事が、そこで止まる。"], "id": "ja-終わる-1"}]}
+{"word": "青", "lang_code": "ja", "lang": "日本語", "pos": "noun", "pos_title": "名詞", "forms": [{"form": "セイ", "tags": ["transliteration", "kan-on", "joyo"]}, {"form": "あお", "tags": ["transliteration", "kun", "joyo"]}], "senses": [{"glosses": ["（あお）色の一つ、ブルー。"], "id": "ja-青-1"}]}
+{"word": "かえる", "lang_code": "ja", "lang": "日本語", "pos": "noun", "pos_title": "名詞", "senses": [{"glosses": ["両生類の一種。"], "id": "ja-かえる-1"}]}
+{"word": "今日", "lang_code": "ja", "lang": "日本語", "pos": "noun", "pos_title": "名詞", "forms": [{"form": "こんにち", "tags": ["transliteration"]}, {"form": "こんち", "tags": ["transliteration"]}], "senses": [{"glosses": ["今過ごしているその日。"], "id": "ja-今日-1"}, {"glosses": ["現代、現在。"], "id": "ja-今日-2"}]}
+{"word": "今日", "lang_code": "ja", "lang": "日本語", "pos": "character", "pos_title": "表記", "forms": [{"form": "きょう", "tags": ["transliteration"]}], "senses": [{"glosses": ["きょうの漢字表記。"], "form_of": [{"word": "きょう"}], "id": "ja-今日-3"}]}
+{"word": "空項目", "lang_code": "ja", "lang": "日本語", "pos": "noun", "senses": [{"tags": ["no-gloss"], "id": "x"}]}
+{"word": "覆水盆に返らず", "lang_code": "ja", "lang": "日本語", "pos": "phrase", "pos_title": "成句", "forms": [{"form": "覆 水（ふくすい）盆（ぼん）に返（かえ）らず", "tags": ["canonical"]}], "senses": [{"glosses": ["一度起きてしまった事は二度と元には戻らない。"], "id": "ja-覆水-1"}]}
+{"word": "깨진 줄

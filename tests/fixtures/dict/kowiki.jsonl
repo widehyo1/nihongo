@@ -1,0 +1,5 @@
+{"word": "激怒", "lang_code": "ja", "lang": "일본어", "pos": "noun", "pos_title": "명사", "sounds": [{"ipa": "ɡekʲido"}], "senses": [{"glosses": ["격노."], "id": "ko-激怒-1"}]}
+{"word": "かえる", "lang_code": "ja", "lang": "일본어", "pos": "noun", "pos_title": "명사", "senses": [{"glosses": ["개구리."], "id": "ko-かえる-1"}]}
+{"word": "かえる", "lang_code": "ja", "lang": "일본어", "pos": "verb", "pos_title": "동사", "senses": [{"glosses": ["돌아가다, 돌아오다."], "id": "ko-かえる-2"}]}
+{"word": "電話", "lang_code": "ja", "lang": "일본어", "pos": "verb", "pos_title": "동사", "forms": [{"form": "電話する", "tags": ["canonical"]}, {"form": "den'wa suru", "tags": ["romanization"]}, {"form": "電話し", "tags": ["suru"]}], "senses": [{"glosses": ["전화하다"], "id": "ko-電話-1"}]}
+{"word": "無料", "lang_code": "ja", "lang": "일본어", "pos": "noun", "pos_title": "명사", "forms": [{"form": "無料", "tags": ["canonical"]}, {"form": "muryō", "tags": ["romanization"]}, {"form": "むれう", "tags": ["archaic"]}], "senses": [{"glosses": ["무료"], "id": "ko-無料-1"}]}
