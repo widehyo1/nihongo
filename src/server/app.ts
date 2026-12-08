@@ -1,57 +1,20 @@
 /** HTTP API (docs/03 §6). 개발 시에는 Vite 미들웨어로, 운영 시에는 main.ts가 띄운다. */
-import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { Hono } from "hono";
-import type { Line } from "../core/text.ts";
 import { type Config, ConfigError, configPath, resolvedPaths, saveConfig, validatePatch } from "./config.ts";
-import { type LoadedText, NotFoundError, PathError, readText, scanTexts } from "./library.ts";
-import { type ReadingProvider, fillLine, kuromojiProvider } from "./reading.ts";
+import { NotFoundError, PathError, readText, scanTexts } from "./library.ts";
+import { type ReadingProvider, kuromojiProvider } from "./reading.ts";
 import { ValidationError, appendResult, readSummaries, validateResult } from "./store.ts";
-import { applyEdits, loadEdits, saveEdits, upsertEdit, validateReading } from "./readingEdits.ts";
+// 읽기 캐시 열쇠(readingKey, 사용자 읽기 사전 해시 포함)와 읽기 채운 줄(linesWithReading)은 readingEdits.ts에 있다.
+import { linesForClient, saveEdits, upsertEdit, validateReading } from "./readingEdits.ts";
+import type { ExtContext } from "./ext/context.ts";
+import { register as registerDict } from "./ext/dict.ts";
+import { register as registerFolders } from "./ext/folders.ts";
+import { register as registerImporter } from "./ext/importer.ts";
+import { register as registerStudy } from "./ext/study.ts";
+import { register as registerVocab } from "./ext/vocab.ts";
+import { register as registerWords } from "./ext/words.ts";
 
 export class ConflictError extends Error {}
-
-type ReadingCache = { version: number; sha1: string; readingKey: string; provider: string; lines: Line[] };
-
-/** 본문 파싱(text.ts)이나 읽기 채우기 규칙이 바뀌면 올린다. 2: 루비 괄호 ＜＞·<> 추가 */
-const CACHE_VERSION = 2;
-
-function readingKey(t: LoadedText, provider: string): string {
-  return createHash("sha1")
-    .update(`${CACHE_VERSION}\0${provider}\0${(t.readingLines ?? []).join("\n")}`)
-    .digest("hex");
-}
-
-/** 읽기를 채운 줄. dataDir/readings/<sha1>.json에 캐시한다. */
-async function linesWithReading(t: LoadedText, dataDir: string, getProvider: () => Promise<ReadingProvider>) {
-  const dir = join(dataDir, "readings");
-  const path = join(dir, `${t.sha1}.json`);
-  const provider = await getProvider();
-  const key = readingKey(t, provider.name);
-  try {
-    const cached = JSON.parse(await readFile(path, "utf8")) as ReadingCache;
-    if (cached.version === CACHE_VERSION && cached.readingKey === key) return { lines: cached.lines, key };
-  } catch {
-    // 캐시 없음 또는 손상 → 새로 만든다
-  }
-  const lines: Line[] = t.doc.lines.map((l, i) => ({
-    segments: fillLine(l.segments, { lineReading: t.readingLines?.[i], provider }),
-  }));
-  const body: ReadingCache = { version: CACHE_VERSION, sha1: t.sha1, readingKey: key, provider: provider.name, lines };
-  await mkdir(dir, { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
-  await writeFile(tmp, JSON.stringify(body));
-  await rename(tmp, path);
-  return { lines, key };
-}
-
-/** 자동으로 채운 기본 줄에 사용자 편집을 적용한 줄. */
-async function linesForClient(t: LoadedText, dataDir: string, getProvider: () => Promise<ReadingProvider>) {
-  const { lines, key } = await linesWithReading(t, dataDir, getProvider);
-  const edits = await loadEdits(dataDir, t.sha1, key);
-  return { lines: applyEdits(lines, edits), base: lines, key, edits };
-}
 
 export function createApp(
   initial: Config,
@@ -180,6 +143,10 @@ export function createApp(
     const { lines } = await linesForClient(t, paths.dataDir, getProvider);
     return c.json({ id, title: t.doc.title, sha1: t.sha1, lines });
   });
+
+  // 확장 모듈 (docs/06 §10). 접두어가 서로 달라 순서는 상관없다.
+  const ext: ExtContext = { paths: () => paths, getProvider };
+  for (const reg of [registerFolders, registerImporter, registerWords, registerDict, registerVocab, registerStudy]) reg(app, ext);
 
   return app;
 }

@@ -2,6 +2,7 @@
  * 읽기 고치기 화면 (docs/03 M8). #/reading/<id>?line=N
  * - 클릭: Segment 하나 선택, Shift+클릭: 같은 줄에서 범위 넓히기(이웃한 덩어리를 합쳐 한 읽기를 준다. 예: 八/日 → 八日(ようか)).
  * - Enter 저장, Esc 선택 취소. "원래대로"는 선택 범위에 겹치는 사용자 편집을 지운다.
+ * - 저장한 뒤 "이 글의 같은 단어 N곳도 고칠까요?"와 "다른 글에도 적용(사용자 읽기 사전에 저장)"을 묻는다 (docs/06 §4.3, T12).
  */
 import type { Segment } from "../core/text.ts";
 import { type TextBody, api } from "./api.ts";
@@ -23,6 +24,30 @@ function segHtml(s: Segment, i: number): string {
 }
 
 type Selection = { line: number; from: number; to: number };
+
+/** 단어 API (src/server/ext/words.ts). api.ts는 고치지 않고 여기 둔다. */
+async function sendJson<T>(url: string, method: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const out = (await res.json()) as T & { error?: string };
+  if (!res.ok) throw new Error(out.error ?? `${res.status} ${url}`);
+  return out;
+}
+type Range = { line: number; start: number; end: number };
+const wordsApi = {
+  same: (id: string, r: Range) =>
+    sendJson<{ surface: string; matches: (Range & { reading: string })[] }>(
+      `/api/words/same?id=${encodeURIComponent(id)}&line=${r.line}&start=${r.start}&end=${r.end}`,
+      "GET",
+    ),
+  fixSame: (id: string, body: Range & { sha1: string; reading: string }) =>
+    sendJson<TextBody & { changed: number }>(`/api/words/same?id=${encodeURIComponent(id)}`, "POST", body),
+  saveUserReading: (surface: string, reading: string | null) =>
+    sendJson<{ entries: Record<string, string> }>("/api/words/user-readings", "PUT", { surface, reading }),
+};
 
 export async function showReading(root: HTMLElement, id: string, focusLine = 0): Promise<() => void> {
   let text: TextBody = await api.text(id);
@@ -49,12 +74,60 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
         <button class="cancel">취소</button>
         <span class="msg" role="status"></span>
       </div>
+      <div class="edit-panel bulk-panel" hidden>
+        <span class="bulk-q"></span>
+        <button class="bulk-text" hidden></button>
+        <button class="bulk-all">다른 글에도 적용(사용자 읽기 사전에 저장)</button>
+        <button class="bulk-close">닫기</button>
+        <span class="bulk-msg"></span>
+      </div>
     </section>`;
   const $ = <T extends Element>(q: string) => root.querySelector<T>(q)!;
   const linesEl = $<HTMLDivElement>(".rlines");
   const panel = $<HTMLDivElement>(".edit-panel");
   const input = $<HTMLInputElement>(".reading-input");
   const msg = $<HTMLElement>(".msg");
+  const bulk = $<HTMLDivElement>(".bulk-panel");
+  const bulkQ = $<HTMLElement>(".bulk-q");
+  const bulkText = $<HTMLButtonElement>(".bulk-text");
+  const bulkAll = $<HTMLButtonElement>(".bulk-all");
+  const bulkMsg = $<HTMLElement>(".bulk-msg");
+  /** 방금 저장한 범위와 읽기. 같은 단어 묻기에 쓴다. */
+  let last: (Range & { surface: string; reading: string }) | null = null;
+
+  function hideBulk() {
+    bulk.hidden = true;
+    last = null;
+  }
+
+  /** 저장 뒤 같은 단어를 묻는다. 같은 글에 다른 자리가 없고 한자가 없으면 묻지 않는다. */
+  async function askBulk(r: Range, reading: string) {
+    let res;
+    try {
+      res = await wordsApi.same(id, r);
+    } catch {
+      return; // 묻기는 덤이다. 실패하면 조용히 넘어간다
+    }
+    if (sel) return; // 그 사이 다른 것을 골랐다
+    const todo = res.matches.filter((m) => m.reading !== reading).length;
+    const canDict = isKanjiSurface(res.surface);
+    if (todo === 0 && !canDict) return;
+    last = { ...r, surface: res.surface, reading };
+    bulkQ.textContent = todo > 0 ? `「${res.surface}」(${reading}) — 이 글의 같은 단어 ${todo}곳도 고칠까요?` : `「${res.surface}」(${reading})`;
+    bulkText.hidden = todo === 0;
+    bulkText.textContent = `${todo}곳 모두 고치기`;
+    bulkText.disabled = false;
+    bulkAll.hidden = !canDict;
+    bulkAll.disabled = false;
+    bulkMsg.textContent = "";
+    bulkMsg.className = "bulk-msg";
+    bulk.hidden = false;
+  }
+
+  function bulkError(err: unknown) {
+    bulkMsg.textContent = (err as Error).message;
+    bulkMsg.className = "bulk-msg msg error";
+  }
 
   function renderLines() {
     linesEl.innerHTML = text.lines
@@ -97,6 +170,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     if (e.shiftKey && sel && sel.line === line) sel = { line, from: Math.min(sel.from, i), to: Math.max(sel.to, i) };
     else sel = { line, from: i, to: i };
     msg.textContent = "";
+    hideBulk();
     markSelection();
   });
 
@@ -112,11 +186,51 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
       renderLines();
       msg.textContent = "";
       linesEl.querySelector(`.rline[data-line="${line}"]`)?.classList.add("saved");
+      // 저장된 읽기(히라가나로 바뀐 것)로 묻는다
+      const saved = text.lines[line]?.segments.find((s) => s.user && s.span?.[0] === start && s.span?.[1] === end);
+      if (reading !== null && saved) void askBulk({ line, start, end }, saved.reading);
     } catch (err) {
       msg.textContent = (err as Error).message;
       msg.className = "msg error";
     }
   }
+
+  bulkText.addEventListener("click", async () => {
+    if (!last) return;
+    bulkText.disabled = true;
+    try {
+      const out = await wordsApi.fixSame(id, { sha1: text.sha1, line: last.line, start: last.start, end: last.end, reading: last.reading });
+      text = out;
+      renderLines();
+      bulkText.hidden = true;
+      bulkQ.textContent = `「${last.surface}」(${last.reading})`;
+      bulkMsg.textContent = `${out.changed}곳에 적용했습니다`;
+      bulkMsg.className = "bulk-msg";
+    } catch (err) {
+      bulkText.disabled = false;
+      bulkError(err);
+    }
+  });
+  bulkAll.addEventListener("click", async () => {
+    if (!last) return;
+    bulkAll.disabled = true;
+    try {
+      await wordsApi.saveUserReading(last.surface, last.reading);
+      // 사전이 바뀌면 자동 읽기가 다시 채워진다
+      text = await api.text(id);
+      renderLines();
+      // 기본 줄의 경계가 바뀌었을 수 있으므로 같은 글 고치기는 거둔다(같은 단어는 이제 사전 읽기로 채워진다)
+      bulkAll.hidden = true;
+      bulkText.hidden = true;
+      bulkQ.textContent = `「${last.surface}」(${last.reading})`;
+      bulkMsg.textContent = "사용자 읽기 사전에 저장했습니다. 다른 글의 자동 읽기에도 쓰입니다";
+      bulkMsg.className = "bulk-msg";
+    } catch (err) {
+      bulkAll.disabled = false;
+      bulkError(err);
+    }
+  });
+  $(".bulk-close").addEventListener("click", hideBulk);
 
   $(".save").addEventListener("click", () => void send(input.value));
   $(".reset").addEventListener("click", () => void send(null));
@@ -132,6 +246,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     } else if (e.key === "Escape") {
       e.preventDefault();
       sel = null;
+      hideBulk();
       markSelection();
     }
   });
