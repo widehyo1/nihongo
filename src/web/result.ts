@@ -53,7 +53,7 @@ export function renderResult(v: ResultView): string {
         <dt>경과 시간</dt><dd>${fmtTime(s.elapsedMs)}</dd>
         <dt>친 줄</dt><dd>${s.linesDone} / ${v.totalLines}</dd>
       </dl>
-      ${typos.length ? `<h3>자주 틀린 글자</h3><ol class="typos">${typos.map(([c, n]) => `<li><b>${esc(c)}</b> ${n}</li>`).join("")}</ol>` : ""}
+      ${typos.length ? `<h3>자주 틀린 글자</h3><ol class="typos">${typos.map(([c, n], i) => `<li><small>${i + 1}</small> <b lang="ja">${esc(c)}</b> <small>${n}회</small></li>`).join("")}</ol>` : ""}
       ${missedHtml(v)}
       <p class="saved"><small>${saved}</small></p>
       <p>Enter 또는 Esc: 목록 · R: 다시${v.readingHref ? ` · <a href="${v.readingHref}">읽기 고치기</a>` : ""}</p>

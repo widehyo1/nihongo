@@ -12,7 +12,8 @@ import type { Line } from "../core/text.ts";
 import { type LoadedText, readText, scanTexts } from "./library.ts";
 import type { ReadingProvider, Token } from "./reading.ts";
 
-export const INDEX_VERSION = 1;
+/** 2: 반각 가타카나 읽기를 히라가나로 */
+export const INDEX_VERSION = 2;
 
 /** 한 줄 안의 단어 하나. */
 export type WordToken = {
@@ -63,7 +64,8 @@ const hasWordChar = (s: string) => /[\p{L}\p{N}]/u.test(s);
  * 맞지 않으면 기본형만 따로 분석한 읽기, 그것도 없으면 표면형 읽기.
  */
 function basicReading(tok: Token, basic: string, provider: ReadingProvider): string {
-  const surfReading = toHiragana(tok.reading ?? tok.surface);
+  // 사전에 없는 반각 가타카나(ｿﾝﾅ)는 읽기가 없어 표기를 쓴다. NFKC로 전각을 거쳐 히라가나로(→ そんな)
+  const surfReading = toHiragana((tok.reading ?? tok.surface).normalize("NFKC"));
   if (basic === tok.surface) return surfReading;
   const s = [...tok.surface];
   const b = [...basic];

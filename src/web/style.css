@@ -64,7 +64,9 @@ small { color: var(--muted); }
 .list li .actions { display: flex; gap: 12px; font-size: 0.9em; }
 .list li .test { float: none; }
 .result .best { color: var(--accent); font-weight: 700; }
-.result .typos { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 1.2em; margin: 4px 0; }
+/* 번호는 글자로 직접 쓴다(flex 안의 목록 기호는 앞 항목과 겹친다) */
+.result .typos { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding-left: 0; margin: 4px 0; }
+.result .typos li { white-space: nowrap; }
 .result .saved { margin-top: 12px; }
 .result .missed-words { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0; margin: 4px 0; max-width: 520px; }
 .result .missed-words li { display: inline-flex; align-items: baseline; gap: 4px; }

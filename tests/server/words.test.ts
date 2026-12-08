@@ -41,6 +41,11 @@ describe("analyzeText: 단어 열쇠 '기본형|읽기'", () => {
     const fake = { name: "fake", tokenize: (t: string) => [{ surface: t, reading: "テスト" }] };
     expect(analyzeText("試験", fake)[0]!.key).toBe("試験|てすと");
   });
+
+  it("읽기가 없는 반각 가타카나(ｿﾝﾅ)는 히라가나 읽기로 묶는다", () => {
+    const fake = { name: "fake", tokenize: (t: string) => [{ surface: t }] };
+    expect(analyzeText("ｿﾝﾅ", fake)[0]!.key).toBe("ｿﾝﾅ|そんな");
+  });
 });
 
 describe("buildIndex / wordAt", () => {
