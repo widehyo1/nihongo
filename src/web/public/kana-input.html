@@ -44,9 +44,25 @@ dl.keys { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem
 dl.keys dt { text-align: right; } dl.keys dd { margin: 0; }
 .warn { color: var(--mark); font-weight: 600; }
 .note { color: var(--muted); font-size: .85rem; margin: .75rem 0 0; }
+.page { display: grid; gap: 1.5rem; min-width: 0; }
+.page[hidden] { display: none; }
+table.spec { border-collapse: collapse; width: 100%; }
+table.spec th { font-size: .75rem; color: var(--muted); font-weight: 600; letter-spacing: .04em; text-align: left; padding: .25rem .5rem; border-bottom: 1px solid var(--line); }
+table.spec td { padding: .4rem .5rem; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+table.spec tr:last-child td { border-bottom: none; }
+table.spec td:first-child { font-family: var(--f-kana); font-size: 1.2rem; white-space: nowrap; }
+table.spec td:nth-child(2) { line-height: 2; }
+table.spec td:last-child { color: var(--muted); font-size: .88rem; }
+.pair { white-space: nowrap; } .pair i { font-style: normal; color: var(--muted); opacity: .55; }
+.tag { font-size: .72rem; font-weight: 600; border: 1px solid var(--line); border-radius: 4px; padding: 0 .35em; color: var(--muted); white-space: nowrap; }
+/* 쪽 이동: 언제나 아래에 붙어 있다 */
+.pager { position: sticky; bottom: 0; display: flex; gap: .5rem; padding: .6rem 0; background: var(--bg); border-top: 1px solid var(--line); }
+.pager button { flex: 1; font: inherit; font-weight: 600; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.pager button[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff; cursor: default; }
 /* 앱 안 패널(iframe)에서 열 때: 여백을 줄이고 한 줄로 */
 html.embed body { padding: .75rem; }
-html.embed main { gap: .9rem; }
+html.embed main, html.embed .page { gap: .9rem; }
+html.embed body { padding-bottom: 0; }
 html.embed main > header { display: none; }
 html.embed .two { grid-template-columns: 1fr; }
 </style>
@@ -60,6 +76,7 @@ html.embed .two { grid-template-columns: 1fr; }
     <p class="lede">파란 글자가 기본 표기, 회색이 같은 글자를 내는 다른 표기입니다. 이 표는 앱의 로마자 모드 기준이며, Google 日本語入力도 같은 표기를 받습니다.</p>
   </header>
 
+  <div class="page" id="page1">
   <section>
     <h2>헷갈리기 쉬운 것</h2>
     <ul class="rules">
@@ -67,7 +84,7 @@ html.embed .two { grid-template-columns: 1fr; }
       <li><b class="jp">ん</b>은 <kbd>nn</kbd>이 언제나 안전합니다. 뒤에 자음이 오면 <kbd>n</kbd> 하나도 됩니다(<span class="ex">kanji → <b>かんじ</b></span>). <span class="warn">모음·や행·な행 앞에서는 반드시 <kbd>nn</kbd></span> 또는 <kbd>n'</kbd>: <span class="ex">konnnichiha → <b>こんにちは</b></span>, <span class="ex">kan'i → <b>かんい</b></span>.</li>
       <li><b class="jp">っ</b>(촉음)은 뒤 자음을 두 번: <span class="ex">kitte → <b>きって</b></span>, <span class="ex">matcha → <b>まっちゃ</b></span>. 단독으로는 <kbd>xtu</kbd> / <kbd>ltu</kbd>.</li>
       <li>장음 <b class="jp">ー</b>는 <kbd>-</kbd>: <span class="ex">ko-hi- → <b>こーひー</b></span>.</li>
-      <li>작은 글자는 앞에 <kbd>x</kbd> 또는 <kbd>l</kbd>: <span class="ex">xa → <b>ぁ</b></span>, <span class="ex">xyo → <b>ょ</b></span>, <span class="ex">xwa → <b>ゎ</b></span>.</li>
+      <li>작은 글자는 앞에 <kbd>x</kbd> 또는 <kbd>l</kbd>: <span class="ex">xa → <b>ぁ</b></span>, <span class="ex">xyo → <b>ょ</b></span>, <span class="ex">xwa → <b>ゎ</b></span>. 자세한 것은 아래 <b>2 · 특수 입력</b> 쪽.</li>
     </ul>
   </section>
 
@@ -131,6 +148,99 @@ html.embed .two { grid-template-columns: 1fr; }
       <dt><kbd>Shift</kbd></dt><dd>입력기 안에서 영문 잠깐 전환</dd>
     </dl>
   </section>
+  </div>
+
+  <div class="page" id="page2" hidden>
+    <section>
+      <h2>작은 글자 <span class="jp">ぁ ゃ っ</span></h2>
+      <p class="note" style="margin:0 0 .75rem">크기가 작은 가나입니다(반각이 아닙니다). <span class="jp">さあ</span>와 <span class="jp">さぁ</span>는 다른 글자라서 큰 글자로 치면 틀립니다. 치려는 글자 앞에 <kbd>x</kbd> 또는 <kbd>l</kbd>을 붙입니다. 로마자 모드와 IME 모드에서 같습니다.</p>
+      <table class="spec">
+        <thead><tr><th><span style="opacity:.6">큰 글자</span> 작은 글자</th><th>치는 법</th><th>예</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pair"><i>あ</i>ぁ</span> <span class="pair"><i>い</i>ぃ</span> <span class="pair"><i>う</i>ぅ</span> <span class="pair"><i>え</i>ぇ</span> <span class="pair"><i>お</i>ぉ</span></td><td><kbd>xa</kbd> <kbd>xi</kbd> <kbd>xu</kbd> <kbd>xe</kbd> <kbd>xo</kbd></td><td><span class="ex">saxa → <b>さぁ</b></span> · <span class="ex">nexe → <b>ねぇ</b></span> · <span class="ex">naxa → <b>なぁ</b></span></td></tr>
+          <tr><td><span class="pair"><i>や</i>ゃ</span> <span class="pair"><i>ゆ</i>ゅ</span> <span class="pair"><i>よ</i>ょ</span></td><td><kbd>xya</kbd> <kbd>xyu</kbd> <kbd>xyo</kbd></td><td>보통은 앞 글자와 함께 <span class="ex">kyo → <b>きょ</b></span>. 따로 칠 때만 씁니다</td></tr>
+          <tr><td><span class="pair"><i>つ</i>っ</span></td><td><kbd>xtu</kbd></td><td><span class="ex">axtu → <b>あっ</b></span>. 뒤에 글자가 있으면 자음 두 번 <span class="ex">atta → <b>あった</b></span></td></tr>
+          <tr><td><span class="pair"><i>わ</i>ゎ</span></td><td><kbd>xwa</kbd></td><td></td></tr>
+          <tr><td><span class="pair"><i>カ</i>ヵ</span> <span class="pair"><i>ケ</i>ヶ</span></td><td><kbd>xka</kbd> <kbd>xke</kbd></td><td><span class="tag">IME</span> <span class="jp">一ヶ月</span>처럼 한자 사이에 쓰는 글자는 「いっかげつ」를 변환하면 나옵니다</td></tr>
+        </tbody>
+      </table>
+      <p class="note"><kbd>x</kbd> 대신 <kbd>l</kbd>도 됩니다(<kbd>la</kbd> <kbd>lya</kbd> <kbd>ltu</kbd>). <span class="jp">ふぁ てぃ</span>처럼 앞 글자와 한 소리로 치는 것은 1쪽의 외래어 소리 표에 있습니다.</p>
+    </section>
+
+    <section>
+      <h2>소리는 같고 글자가 다른 것</h2>
+      <table class="spec">
+        <thead><tr><th>글자</th><th>치는 법</th><th>헷갈리는 상대</th></tr></thead>
+        <tbody>
+          <tr><td>を</td><td><kbd>wo</kbd></td><td><kbd>o</kbd>는 <span class="jp">お</span></td></tr>
+          <tr><td>は · へ <small>(조사)</small></td><td><kbd>ha</kbd> · <kbd>he</kbd></td><td>소리는 「와」「에」지만 글자대로 칩니다. <kbd>wa</kbd>는 <span class="jp">わ</span>, <kbd>e</kbd>는 <span class="jp">え</span></td></tr>
+          <tr><td>づ</td><td><kbd>du</kbd></td><td><kbd>zu</kbd>는 <span class="jp">ず</span>. <span class="ex">tuduku → <b>つづく</b></span></td></tr>
+          <tr><td>ぢ</td><td><kbd>di</kbd></td><td><kbd>ji</kbd>는 <span class="jp">じ</span>. <span class="ex">hanadi → <b>はなぢ</b></span></td></tr>
+          <tr><td>おお · おう</td><td><kbd>oo</kbd> · <kbd>ou</kbd></td><td>긴 「오」는 글자대로. <span class="ex">tooi → <b>とおい</b></span>(遠い), <span class="ex">kyou → <b>きょう</b></span>(今日)</td></tr>
+          <tr><td>ー</td><td><kbd>-</kbd></td><td>가타카나의 긴소리만. <span class="ex">ko-hi- → <b>コーヒー</b></span></td></tr>
+          <tr><td>ん</td><td><kbd>nn</kbd></td><td>모음·や행·な행 앞에서 <kbd>n</kbd> 하나면 뒤 글자와 붙습니다(<span class="ex">kani → <b>かに</b></span>, <span class="ex">kanni → <b>かんい</b></span>)</td></tr>
+          <tr><td>ゔ</td><td><kbd>vu</kbd></td><td><span class="jp">ヴァ</span>는 <kbd>va</kbd></td></tr>
+          <tr><td>ゐ ゑ</td><td><kbd>wyi</kbd> <kbd>wye</kbd></td><td><span class="tag">IME</span> 안 되면 <span class="jp">うぃ·うぇ</span>를 치고 Space로 변환</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>가타카나 · 영문 · 반각</h2>
+      <p class="note" style="margin:0 0 .75rem"><span class="tag">로마자 모드</span> 가타카나도 히라가나와 똑같이 치면 됩니다(종류를 가리지 않습니다). 영문과 숫자는 보이는 대로 칩니다.</p>
+      <p class="note" style="margin:0 0 .75rem"><span class="tag">IME</span> 글자를 친 뒤 <b>확정하기 전에</b> 아래 키로 종류를 바꿉니다. 노트북은 <kbd>Fn</kbd>과 함께 누릅니다.</p>
+      <table class="spec">
+        <thead><tr><th>바뀌는 모양</th><th>키</th><th>또는</th></tr></thead>
+        <tbody>
+          <tr><td>ひらがな</td><td><kbd>F6</kbd></td><td><kbd>Ctrl</kbd>+<kbd>U</kbd></td></tr>
+          <tr><td>カタカナ</td><td><kbd>F7</kbd></td><td><kbd>Ctrl</kbd>+<kbd>I</kbd>. 흔한 낱말은 Space 변환으로도 나옵니다</td></tr>
+          <tr><td>ｶﾀｶﾅ <small>(반각)</small></td><td><kbd>F8</kbd></td><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td></tr>
+          <tr><td>ａｂｃ <small>(전각 영문)</small></td><td><kbd>F9</kbd></td><td><kbd>Ctrl</kbd>+<kbd>P</kbd>. 여러 번 누르면 소문자 → 대문자 → 첫 글자만 대문자</td></tr>
+          <tr><td>abc <small>(반각 영문)</small></td><td><kbd>F10</kbd></td><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td></tr>
+        </tbody>
+      </table>
+      <p class="note">영문 낱말(<span class="jp">HAZE</span>)은 <kbd>Shift</kbd>를 누른 채 첫 글자를 치면 그 낱말만 영문으로 들어갑니다. 이 앱은 전각·반각 영숫자와 반각 가타카나를 같은 글자로 판정하므로 어느 쪽으로 확정해도 됩니다.</p>
+    </section>
+
+    <section>
+      <h2>기호</h2>
+      <p class="note" style="margin:0 0 .75rem"><span class="tag">로마자 모드</span> <span class="jp">ー 、 。 「 」 ・</span>와 <kbd>!</kbd> <kbd>?</kbd> 같은 반각 기호만 칩니다. 그 밖의 기호(<span class="jp">〜 … 『』 ♪</span>)는 건너뛰므로 치지 않습니다.</p>
+      <p class="note" style="margin:0 0 .75rem"><span class="tag">IME</span> 보이는 기호를 모두 칩니다. 키로 바로 나오지 않는 것은 읽기를 치고 Space로 변환합니다.</p>
+      <table class="spec">
+        <thead><tr><th>기호</th><th>치는 법</th><th>비고</th></tr></thead>
+        <tbody>
+          <tr><td>、 。</td><td><kbd>,</kbd> <kbd>.</kbd></td><td></td></tr>
+          <tr><td>「 」</td><td><kbd>[</kbd> <kbd>]</kbd></td><td></td></tr>
+          <tr><td>『 』</td><td><kbd>[</kbd> <kbd>]</kbd> → Space</td><td>「」를 변환. 또는 「かっこ」 변환</td></tr>
+          <tr><td>・</td><td><kbd>/</kbd></td><td></td></tr>
+          <tr><td>ー</td><td><kbd>-</kbd></td><td></td></tr>
+          <tr><td>〜</td><td><kbd>Shift</kbd>+<kbd>`</kbd></td><td>숫자 1 왼쪽 키. 또는 「から」 변환</td></tr>
+          <tr><td>！ ？</td><td><kbd>Shift</kbd>+<kbd>1</kbd> · <kbd>Shift</kbd>+<kbd>/</kbd></td><td></td></tr>
+          <tr><td>（ ）</td><td><kbd>Shift</kbd>+<kbd>9</kbd> · <kbd>Shift</kbd>+<kbd>0</kbd></td><td></td></tr>
+          <tr><td>…</td><td>「てん」 변환</td><td>Google 日本語入力은 <kbd>z</kbd><kbd>.</kbd> 로도</td></tr>
+          <tr><td>々</td><td>「おなじ」 변환</td><td><span class="jp">日々</span>처럼 낱말로 치면(<span class="ex">hibi</span>) 그대로 나옵니다</td></tr>
+          <tr><td>♪ ★ ※ →</td><td>「おんぷ」「ほし」「こめ」「やじるし」 변환</td><td></td></tr>
+        </tbody>
+      </table>
+      <p class="note">Google 日本語入力 줄임 입력: <kbd>z</kbd><kbd>-</kbd> <span class="jp">〜</span> · <kbd>z</kbd><kbd>.</kbd> <span class="jp">…</span> · <kbd>z</kbd><kbd>/</kbd> <span class="jp">・</span> · <kbd>z</kbd><kbd>[</kbd> <span class="jp">『</span> · <kbd>z</kbd><kbd>]</kbd> <span class="jp">』</span> · <kbd>z</kbd><kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> <span class="jp">← ↓ ↑ →</span></p>
+    </section>
+
+    <section>
+      <h2>한자가 안 나올 때 <span class="tag">IME</span></h2>
+      <ul class="rules">
+        <li><b>한자만 따로 칩니다.</b> 활용형이 안 나오면 사전에 있는 꼴로 한자를 먼저 확정하고 나머지를 잇습니다: <span class="ex">nagi → <b>凪</b></span> 확정 뒤 <span class="ex">ida → <b>いだ</b></span>.</li>
+        <li><b>길게 쳐서 한 번에 변환합니다.</b> 한 글자씩 끊으면 흔한 낱말이 먼저 나옵니다.</li>
+        <li><b>끊는 자리를 고칩니다.</b> 변환 중 <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd>로 문절 길이를 바꾸고 다시 Space.</li>
+        <li><b>후보 목록에서 고릅니다.</b> Space를 두 번 누르면 목록이 뜹니다. 한 번 고른 것은 입력기가 기억해 다음부터 먼저 나옵니다.</li>
+        <li><b>읽는 법이 특이한 낱말</b>(가사의 <span class="jp">宇宙</span>＜そら＞ 등)은 보통 읽기(<span class="ex">uchuu</span>)로 쳐서 변환합니다. IME 모드는 확정한 글자만 비교합니다.</li>
+      </ul>
+    </section>
+  </div>
+
+  <nav class="pager" aria-label="쪽 이동">
+    <button type="button" data-page="1" aria-current="page">1 · 가나 입력표</button>
+    <button type="button" data-page="2">2 · 특수 입력</button>
+  </nav>
 </main>
 
 <script>
@@ -200,6 +310,21 @@ render("seion", SEION, V);
 render("dakuon", DAKUON, V);
 render("yoon", YOON, ["ya", "yu", "yo"]);
 render("gairai", GAIRAI, ["", "", "", "", ""]);
+
+// 쪽 이동. 앱 안 패널에서는 누른 뒤 초점을 앱으로 돌려준다(sidePanel.ts)
+function showPage(n) {
+  for (const p of document.querySelectorAll(".page")) p.hidden = p.id !== "page" + n;
+  for (const b of document.querySelectorAll(".pager button")) {
+    if (b.dataset.page === String(n)) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+  window.scrollTo(0, 0);
+}
+document.querySelector(".pager").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-page]");
+  if (b) showPage(b.dataset.page);
+});
+if (location.hash === "#2") showPage(2);
 </script>
 </body>
 </html>

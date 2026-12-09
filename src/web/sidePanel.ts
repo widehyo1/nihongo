@@ -19,6 +19,7 @@ export type SidePanel = DictPanel & {
   setDictAllowed(allowed: boolean, reason?: string): void;
 };
 
+/** onClose: 패널을 닫았을 때, 그리고 입력표의 쪽을 넘겼을 때 부른다(초점을 치던 자리로 돌리는 데 쓴다) */
 export function createSidePanel(onClose: () => void = () => {}): SidePanel {
   const el = document.createElement("aside");
   el.className = "side-panel";
@@ -56,14 +57,20 @@ export function createSidePanel(onClose: () => void = () => {}): SidePanel {
     f.src = KANA_URL;
     f.title = "가나 입력표";
     // 입력표 안을 눌러 초점이 넘어가도 Tab·F1·Esc로 닫을 수 있게
-    f.addEventListener("load", () =>
+    f.addEventListener("load", () => {
       f.contentWindow?.addEventListener("keydown", (e) => {
         if (e.key === "F1" || e.key === "Tab" || e.key === "Escape") {
           e.preventDefault();
           close();
         }
-      }),
-    );
+      });
+      // 쪽 이동 버튼(1 가나 입력표 · 2 특수 입력)을 눌러도 치던 자리로 초점을 돌려 입력이 이어지게 한다
+      f.contentDocument?.querySelector(".pager")?.addEventListener("click", () => {
+        f.blur();
+        window.focus();
+        onClose();
+      });
+    });
     kanaBox.append(f);
   }
 
