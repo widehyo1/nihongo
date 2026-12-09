@@ -7,6 +7,7 @@ import { type ReadingProvider, kuromojiProvider } from "./reading.ts";
 import { ValidationError, appendResult, readSummaries, validateResult } from "./store.ts";
 // 읽기 캐시 열쇠(readingKey, 사용자 읽기 사전 해시 포함)와 읽기 채운 줄(linesWithReading)은 readingEdits.ts에 있다.
 import { linesForClient, saveEdits, upsertEdit, validateReading } from "./readingEdits.ts";
+import type { FetchLike } from "./dict/index.ts";
 import type { ExtContext } from "./ext/context.ts";
 import { register as registerDict } from "./ext/dict.ts";
 import { register as registerFolders } from "./ext/folders.ts";
@@ -21,7 +22,7 @@ export function createApp(
   initial: Config,
   getProvider: () => Promise<ReadingProvider> = kuromojiProvider,
   /** importer: 가져오기 API의 VocaDB·Fandom 클라이언트 주입(e2e는 가짜 fetch, tests/e2e/fake-net.ts) */
-  opts: { configPath?: string; importer?: ImporterDeps } = {},
+  opts: { configPath?: string; importer?: ImporterDeps; dictFetch?: FetchLike } = {},
 ): Hono {
   const app = new Hono();
   // API 응답은 브라우저가 저장하지 않게 한다(목록·기록이 늘 최신이어야 한다).
@@ -149,7 +150,7 @@ export function createApp(
   });
 
   // 확장 모듈 (docs/06 §10). 접두어가 서로 달라 순서는 상관없다.
-  const ext: ExtContext = { paths: () => paths, getProvider };
+  const ext: ExtContext = { paths: () => paths, getProvider, dictFetch: opts.dictFetch };
   const importer = opts.importer ? createImporter(opts.importer) : registerImporter;
   for (const reg of [registerFolders, importer, registerWords, registerDict, registerVocab, registerStudy]) reg(app, ext);
 

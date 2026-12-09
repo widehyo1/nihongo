@@ -1,5 +1,7 @@
 /** 설정 화면 (docs/03 §4, M7). dataDir과 port는 서버를 다시 띄워야 하므로 보여 주기만 한다. */
 import { type ConfigPatch, api } from "./api.ts";
+import { DICT_INSTALL_SLOT, mountDictInstall } from "./dictInstall.ts";
+import { dictApi } from "./dict-api.ts";
 import { esc } from "./dom.ts";
 
 export async function showSettings(root: HTMLElement): Promise<() => void> {
@@ -29,7 +31,31 @@ export async function showSettings(root: HTMLElement): Promise<() => void> {
         <p class="row"><small>기록 위치: ${esc(c.dataDir)} (바꾸려면 설정 파일을 고치고 다시 실행)</small></p>
         <button type="submit">저장</button> <span class="msg" role="status"></span>
       </form>
+      <section class="settings-dict">
+        <h2>사전</h2>
+        <p class="dict-state"><small>확인하는 중…</small></p>
+        ${DICT_INSTALL_SLOT}
+      </section>
     </section>`;
+  // 사전: 있으면 항목 수, 없으면 내려받기 버튼. 받고 나면 상태를 다시 읽는다
+  const dictState = root.querySelector<HTMLElement>(".dict-state")!;
+  let stopInstall = () => {};
+  const showDict = async () => {
+    stopInstall();
+    let ready = false;
+    try {
+      const st = await dictApi.status();
+      ready = st.ready;
+      const n = st.counts ?? {};
+      dictState.innerHTML = st.ready
+        ? `설치되어 있습니다 <small>일일 ${n.jawiki ?? 0} · 일한 ${n.kowiki ?? 0} · 일영 ${n.jmdict ?? 0} · 상용한자 ${st.kanji ?? 0}</small>`
+        : "사전이 없습니다. 단어 뜻 보기, 단어장, 학습에 필요합니다.";
+    } catch (e) {
+      dictState.innerHTML = `<span class="error">${esc((e as Error).message)}</span>`;
+    }
+    stopInstall = mountDictInstall(root, () => void showDict(), { label: ready ? "사전 다시 받기" : "사전 내려받기" });
+  };
+  void showDict();
   const form = root.querySelector("form")!;
   const msg = root.querySelector<HTMLElement>(".msg")!;
   form.addEventListener("submit", async (e) => {
@@ -60,5 +86,5 @@ export async function showSettings(root: HTMLElement): Promise<() => void> {
       msg.className = "msg error";
     }
   });
-  return () => {};
+  return () => stopInstall();
 }

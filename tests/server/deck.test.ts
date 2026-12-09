@@ -150,7 +150,7 @@ describe("/api/study/next", () => {
     await rm(join(dataDir, "dict"), { recursive: true, force: true });
     const body = (await (await mk().request("/api/study/next?deck=kanken:9")).json()) as Next;
     expect(body).toMatchObject({ dict: false, questions: [] });
-    expect(body.hint).toContain("import:dict");
+    expect(body.hint).toContain("사전 내려받기");
     const bad = await mk().request("/api/study/next?deck=nope");
     expect(bad.status).toBe(400);
   });

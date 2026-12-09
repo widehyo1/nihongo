@@ -28,3 +28,8 @@ function Find-Node {
 function Test-GoogleIme {
   return (Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{D5A86FD5-5308-47EA-AD16-9C4EB160EC3C}')
 }
+
+# 사전이 기본 위치에 있는가(선택 창 표시용). 설정에서 dataDir을 바꿨으면 맞지 않을 수 있고, 실제 판단은 import-dict.ts --if-missing 이 한다
+function Test-DictInstalled {
+  return (Test-Path (Join-Path $env:USERPROFILE '.local\share\nihongo\dict\dict.sqlite'))
+}

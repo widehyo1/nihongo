@@ -6,6 +6,7 @@
  */
 import "./kanji.css";
 import { DictMissingError, type KanjiSummary, type SourceInfo, dictApi, gradeLabel, kankenLabel } from "../dict-api.ts";
+import { DICT_INSTALL_SLOT, mountDictInstall } from "../dictInstall.ts";
 import { createSidePanel } from "../sidePanel.ts";
 import { esc, readingHref } from "../dom.ts";
 
@@ -13,7 +14,7 @@ type By = "kanken" | "grade";
 
 function failHtml(e: unknown): string {
   if (e instanceof DictMissingError) {
-    return `<p class="error">${esc(e.message)}</p><p><code>${esc(e.hint)}</code></p>`;
+    return `<p class="error">${esc(e.message)}</p>${DICT_INSTALL_SLOT}`;
   }
   return `<p class="error">${esc((e as Error).message)}</p>`;
 }
@@ -40,7 +41,7 @@ async function showGrid(root: HTMLElement, query: URLSearchParams): Promise<() =
     data = await dictApi.kanjiList();
   } catch (e) {
     root.innerHTML = `<section class="kanji-page"><h1>한자</h1>${failHtml(e)}</section>`;
-    return () => {};
+    return mountDictInstall(root, () => location.reload());
   }
   const by: By = query.get("by") === "grade" ? "grade" : "kanken";
   const val = (k: KanjiSummary) => (by === "kanken" ? k.kanken : k.grade);
@@ -54,6 +55,13 @@ async function showGrid(root: HTMLElement, query: URLSearchParams): Promise<() =
   const cells = data.kanji.filter((k) => val(k) === cur);
   const carded = data.kanji.filter((k) => k.mastery !== null).length;
   const href = (b: By, t?: number | null) => `#/kanji?by=${b}${t !== undefined ? `&tab=${t}` : ""}`;
+  if (data.kanji.length === 0) {
+    // 내려받는 사전에는 상용한자 표가 들어 있지 않다(배포 허락이 없는 개인 자료, docs/05 §2.1)
+    root.innerHTML = `<section class="kanji-page"><h1>한자</h1>
+      <p>상용한자 표가 없습니다. 이 표는 배포할 수 없는 자료라 사전 내려받기에 들어 있지 않습니다.</p>
+      <p><small>자료 파일(일본상용한자 2136자 zip)이 있으면: <code>npm run import:dict -- --kanji &lt;zip 파일&gt;</code></small></p></section>`;
+    return () => {};
+  }
 
   root.innerHTML = `
     <section class="kanji-page">
@@ -100,7 +108,7 @@ async function showCard(root: HTMLElement, char: string): Promise<() => void> {
     card = await dictApi.kanji(char);
   } catch (e) {
     root.innerHTML = `<section class="kanji-page"><p><a href="#/kanji">← 한자 격자</a></p><h1 lang="ja">${esc(char)}</h1>${failHtml(e)}</section>`;
-    return () => {};
+    return mountDictInstall(root, () => location.reload());
   }
   const k = card.kanji;
   const back = k.kanken !== null ? `#/kanji?by=kanken&tab=${k.kanken}` : "#/kanji";

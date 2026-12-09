@@ -14,6 +14,7 @@ import { type ReviewResult, gradeAnswer } from "../../core/srs.ts";
 import { buildTarget, buildTargetIme } from "../../core/text.ts";
 import { flush } from "../../core/romaji.ts";
 import { api } from "../api.ts";
+import { DICT_INSTALL_SLOT, mountDictInstall } from "../dictInstall.ts";
 import { esc } from "../dom.ts";
 import { type StudyNext, studyApi } from "../study-api.ts";
 import { typedHtml } from "../typed.ts";
@@ -97,12 +98,12 @@ function runRound(root: HTMLElement, deck: string, punct: Record<string, string>
   if (qs.length === 0) {
     body.innerHTML = `<div class="study-empty">
         <p>${data.dict || !data.hint ? "지금 풀 문제가 없습니다." : "사전이 없어 이 덱을 만들 수 없습니다."}</p>
-        ${data.hint ? `<p>사전을 먼저 가져오세요: <code>${esc(data.hint)}</code></p>` : ""}
+        ${data.hint ? DICT_INSTALL_SLOT : ""}
         ${data.skipped > 0 ? `<p><small>사전에 뜻·훈음이 없어 ${data.skipped}장을 뺐습니다.</small></p>` : ""}
         <p><a href="#/">서재로</a> · <a href="#/kanji">한자</a> · <a href="#/vocab">단어장</a></p>
       </div>`;
     keysEl.textContent = "";
-    return () => {};
+    return mountDictInstall(body, () => location.reload());
   }
 
   let idx = 0;

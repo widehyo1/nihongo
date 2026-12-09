@@ -8,7 +8,7 @@ macOS의 `/Applications/Nihongo.app`(`just -g mac app`)과 같은 실행기를 W
 
 압축을 푼(또는 git으로 받은) 폴더에서 **`설치.cmd`를 더블클릭**한다. Node·Git을 미리 깔 필요가 없고 명령어도 치지 않는다. 순서는 [README](../README.md#windows-더블클릭-설치).
 
-먼저 선택 창(`tools/windows/options.ps1`)이 뜬다: 바로가기 만들기(기본 체크), Google 일본어 입력 설치(기본 해제, 이미 있으면 "이미 설치되어 있습니다"로 잠김). 취소하면 아무것도 하지 않는다.
+먼저 선택 창(`tools/windows/options.ps1`)이 뜬다: 바로가기 만들기(기본 체크), 사전 설치(기본 체크), Google 일본어 입력 설치(기본 해제). 사전과 Google 일본어 입력은 이미 있으면 "이미 설치되어 있습니다"로 잠긴다. 취소하면 아무것도 하지 않는다.
 
 `설치.cmd` → `tools/windows/setup.ps1`이 하는 일:
 
@@ -18,11 +18,13 @@ macOS의 `/Applications/Nihongo.app`(`just -g mac app`)과 같은 실행기를 W
 4. 바로가기(`install-shortcut.ps1`)
 5. 앱 열기(`launch.ps1`)
 
+사전에 체크했으면 4와 5 사이에 `node tools/import-dict.ts --download all --if-missing --cleanup`을 부른다(이미 있으면 건너뜀). 실패해도 앱 설치는 끝내고, 앱의 설정 화면에서 [사전 내려받기]로 다시 받을 수 있다고 알린다.
+
 Google 일본어 입력에 체크했으면 4와 5 사이에 `winget install --id Google.JapaneseIME`를 부른다(Windows의 허용 창이 한 번 뜬다). winget이 없거나 실패하면 내려받기 쪽(<https://www.google.co.jp/ime>)을 열고, 앱 설치는 그대로 끝낸다.
 
 Google 일본어 입력을 기본 해제로 둔 이유: 기본 입력 방식인 로마자 직접 입력에는 IME가 필요 없고, 입력기는 이 앱 밖의 모든 프로그램에 영향을 주는 시스템 설정이라 사용자가 고르게 한다.
 
-선택 창 없이 돌리기(시험·자동화): `설치.cmd -NoDialog`, `-GoogleIme`, `-NoShortcut`, `-NoLaunch`, `-Portable`.
+선택 창 없이 돌리기(시험·자동화): `설치.cmd -NoDialog`, `-NoDict`, `-GoogleIme`, `-NoShortcut`, `-NoLaunch`, `-Portable`.
 
 `-ExecutionPolicy Bypass`로 부르므로 실행 정책을 바꿀 필요가 없다. 실패하면 창이 닫히지 않고 이유를 보여 준다.
 
@@ -61,7 +63,7 @@ git에 들어 있지 않으므로 Mac에서 복사한다. 경로의 `~`는 Windo
 | 기록·단어장·카드 (선택) | `~/.local/share/nihongo/` 전체 | `C:\Users\<이름>\.local\share\nihongo\` |
 | 설정 (처음 실행 때 기본값으로 만들어짐) | `~/.config/nihongo/config.json` | `C:\Users\<이름>\.config\nihongo\config.json` |
 
-사전은 복사하는 대신 다시 만들어도 된다(상용한자 zip은 저장소에 없으므로 따로 옮긴다):
+사전은 복사하지 않아도 된다. `설치.cmd`가 받거나, 앱의 **설정 → 사전 → [사전 내려받기]**로 받는다. 상용한자 표까지 넣으려면(zip은 저장소에 없으므로 따로 옮긴다):
 
 ```powershell
 npm run import:dict -- --download all --kanji "일본상용한자 2136자 Ver 2.01 20200729.zip"
@@ -103,3 +105,5 @@ IME 모드(한자로 변환해 확정한 글자를 원문과 비교)를 쓸 때 
 4. (선택) 설정 → 시간 및 언어 → 언어 및 지역 → 일본어 → 언어 옵션에서 Microsoft IME를 지우면 입력기가 하나만 남는다.
 
 왜 바꾸는가(2026-12-09 확인): Microsoft IME의 변환 엔진은 `ないだ` → `ないだ`, `ないだしかい` → `ないだし会`를 낸다. Google 일본어 입력의 공개판인 Mozc 사전에는 `凪い`(읽기 `ない`)가 들어 있어 `凪いだ`로 변환할 수 있다. 다만 같은 읽기의 `ない`·`無い`가 훨씬 흔해서 `ないだ`만 치면 Google에서도 첫 후보는 아닐 수 있다. 후보 목록에서 한 번 고르면 그다음부터는 먼저 나온다.
+- 사전 단계는 2026-12-09에 공백과 한글이 든 경로에서 받기·가져오기(12.5초, 71MB)와 다시 실행 때 건너뛰는 것을 확인했다. 앱 안의 [사전 내려받기]는 WSL의 Chromium에서 실제 자료로 눌러 확인했다(17초).
+- 설정 파일(`config.json`)을 메모장으로 고쳐 BOM이 붙어도 읽는다.

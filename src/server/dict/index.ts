@@ -7,3 +7,4 @@ export {
   Dict, IMPORT_HINT, closeDicts, openDict,
   type DictEntry, type LookupOptions, type SourceResult, type WordLookup,
 } from "./lookup.ts";
+export { type InstallState, type Installer, type FetchLike, createInstaller } from "./install.ts";

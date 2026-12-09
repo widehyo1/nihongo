@@ -137,3 +137,10 @@ small { color: var(--muted); }
 .result-actions button { border: 1px solid var(--accent); background: var(--panel); color: var(--accent); border-radius: 4px; padding: 4px 12px; cursor: pointer; font: inherit; }
 .result-actions button:hover { background: var(--current); }
 .result-actions kbd { font: 0.75em ui-monospace, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; color: var(--muted); margin-left: 2px; }
+
+/* 사전 내려받기 (dictInstall.ts) */
+.dict-install { margin: 10px 0; display: grid; gap: 6px; justify-items: start; }
+.dict-install-btn { border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 6px; padding: 8px 16px; cursor: pointer; font: inherit; font-weight: 600; }
+.dict-install progress { width: min(100%, 360px); height: 10px; }
+.dict-install small { color: var(--muted); }
+.dict-install-step { margin: 0; }

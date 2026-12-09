@@ -1,14 +1,15 @@
 ﻿# Nihongo 설치 (Windows). 저장소 루트의 "설치.cmd"를 더블클릭하면 이 파일이 돈다. 명령어를 칠 필요가 없다.
 #   1) Node: PATH에 맞는 버전이 있으면 그것, 없으면 nodejs.org에서 전용 Node를 %LOCALAPPDATA%\Nihongo\node 에 받는다(관리자 권한 불필요)
 #   2) 의존성(npm ci)   3) 화면 빌드   4) 바탕화면·시작 메뉴 바로가기   5) 앱 열기
-# 시작할 때 선택 창(options.ps1)에서 바로가기와 Google 일본어 입력 설치 여부를 고른다.
+# 시작할 때 선택 창(options.ps1)에서 바로가기, 사전, Google 일본어 입력 설치 여부를 고른다.
 # 다시 실행해도 된다(이미 된 단계는 건너뛴다). 새 버전으로 바꾼 뒤에도 이 파일을 다시 실행한다.
 # 이 파일은 UTF-8(BOM)로 저장해야 한글이 깨지지 않는다.
 param(
   [switch]$Portable,     # PATH의 node를 쓰지 않고 전용 Node를 받는다
   [switch]$NoShortcut,
   [switch]$NoLaunch,
-  [switch]$NoDialog,     # 선택 창 없이 진행(기본값: 바로가기 만듦, Google 일본어 입력 설치 안 함)
+  [switch]$NoDialog,     # 선택 창 없이 진행(기본값: 바로가기 만듦, 사전 설치, Google 일본어 입력 설치 안 함)
+  [switch]$NoDict,       # 사전을 받지 않는다(앱의 설정 화면에서 나중에 받을 수 있다)
   [switch]$GoogleIme     # 선택 창 없이 Google 일본어 입력도 설치
 )
 $ErrorActionPreference = 'Stop'
@@ -72,19 +73,21 @@ function Install-GoogleIme {
 }
 
 $wantIme = [bool]$GoogleIme
+$wantDict = -not $NoDict
 if (-not ($NoDialog -or $GoogleIme)) {
   $picked = $null
   try {
     . (Join-Path $PSScriptRoot 'options.ps1')
-    $picked = Show-SetupOptions -ImeInstalled (Test-GoogleIme)
+    $picked = Show-SetupOptions -ImeInstalled (Test-GoogleIme) -DictInstalled (Test-DictInstalled)
   } catch {
     # 창을 띄우지 못하면 기본값으로 진행한다
     Write-Host "선택 창을 열지 못해 기본값으로 진행합니다. $($_.Exception.Message)" -ForegroundColor Yellow
-    $picked = @{ Shortcut = $true; GoogleIme = $false }
+    $picked = @{ Shortcut = $true; Dict = $true; GoogleIme = $false }
   }
   if ($null -eq $picked) { Write-Host '설치를 취소했습니다.'; Start-Sleep -Seconds 2; exit 0 }
   if (-not $picked.Shortcut) { $NoShortcut = $true }
   $wantIme = [bool]$picked.GoogleIme
+  if (-not $NoDict) { $wantDict = [bool]$picked.Dict -or (Test-DictInstalled) }
 }
 
 Write-Host 'Nihongo 타자연습을 설치합니다. 몇 분 걸릴 수 있습니다. 이 창을 닫지 마세요.' -ForegroundColor Green
@@ -126,6 +129,13 @@ Step '4/5 바로가기 만들기'
 if ($NoShortcut) { Write-Host '건너뜁니다.' }
 else { & (Join-Path $PSScriptRoot 'install-shortcut.ps1') }
 
+if ($wantDict) {
+  Step '추가: 사전'
+  # 이미 있으면 건너뛴다(--if-missing). 실패해도 앱 설치는 끝낸다 — 앱의 설정 화면에서 다시 받을 수 있다
+  & $node (Join-Path $NihongoRepo 'tools\import-dict.ts') --download all --if-missing --cleanup
+  if ($LASTEXITCODE -ne 0) { Write-Host '사전을 받지 못했습니다. 앱의 [설정] 화면에서 [사전 내려받기]를 누르면 다시 받습니다.' -ForegroundColor Yellow }
+}
+
 if ($wantIme) {
   Step '추가: Google 일본어 입력'
   try { Install-GoogleIme } catch { Write-Host "Google 일본어 입력을 설치하지 못했습니다. $($_.Exception.Message)" -ForegroundColor Yellow }
@@ -143,3 +153,4 @@ Write-Host ''
 Write-Host '설치가 끝났습니다. 다음부터는 바탕화면의 "Nihongo 타자연습"으로 여세요.' -ForegroundColor Green
 Write-Host '이 폴더가 앱 본체입니다. 지우거나 옮기지 마세요(옮겼다면 "설치.cmd"를 다시 실행).'
 Start-Sleep -Seconds 4
+exit 0   # 선택 단계(사전, Google 일본어 입력)가 실패해도 설치는 끝난 것이다

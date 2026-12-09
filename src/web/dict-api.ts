@@ -66,7 +66,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 const q = encodeURIComponent;
 
 export const dictApi = {
-  status: () => call<{ ready: boolean; hint: string; error?: string }>("/api/dict/status"),
+  status: () => call<{ ready: boolean; hint: string; error?: string; counts?: Record<string, number>; kanji?: number }>("/api/dict/status"),
   word: (word: string, reading?: string | null, opts: { texts?: boolean } = {}) =>
     call<WordResult>(`/api/dict/word?word=${q(word)}${reading ? `&reading=${q(reading)}` : ""}${opts.texts === false ? "&texts=0" : ""}`),
   kanji: (char: string) => call<KanjiCard>(`/api/dict/kanji?char=${q(char)}`),

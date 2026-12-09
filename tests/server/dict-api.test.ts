@@ -44,8 +44,8 @@ describe("사전 없음 (05 §2.4)", () => {
       expect(res.status).toBe(503);
       const b = (await res.json()) as { needImport: boolean; error: string; hint: string };
       expect(b.needImport).toBe(true);
-      expect(b.error).toContain("npm run import:dict");
-      expect(b.hint).toContain("import:dict");
+      expect(b.error).toContain("내려받으세요");
+      expect(b.hint).toContain("사전 내려받기");
     }
     const st = (await (await empty.request("/api/dict/status")).json()) as { ready: boolean };
     expect(st.ready).toBe(false);

@@ -55,7 +55,8 @@ export async function loadConfig(path = configPath()): Promise<Config> {
     await writeFile(path, JSON.stringify(DEFAULT_CONFIG, null, 2) + "\n");
     return { ...DEFAULT_CONFIG };
   }
-  const parsed = JSON.parse(raw) as Partial<Config>;
+  // Windows 메모장 등이 붙이는 BOM은 떼고 읽는다
+  const parsed = JSON.parse(raw.replace(/^\uFEFF/, "")) as Partial<Config>;
   // punctMap은 파일에 있으면 그대로 쓴다(설정 화면에서 지운 키가 기본값으로 되살아나지 않게).
   return { ...DEFAULT_CONFIG, ...parsed, punctMap: parsed.punctMap ?? { ...DEFAULT_CONFIG.punctMap } };
 }

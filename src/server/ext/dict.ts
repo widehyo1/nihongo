@@ -7,14 +7,17 @@
  *   POST /api/dict/split {texts: string[]}        → { tokens: SplitToken[][] } (뜻풀이 속 단어 이어 찾기, 06 §6.3-2)
  *   GET  /api/kanji                               → { source, kanji: KanjiSummary[] } (2136자, 한검 급수 내림차순)
  *
- * 사전 파일이 없으면 503 { error, hint, needImport: true } — "npm run import:dict 를 먼저"(05 §2.4).
+ *   GET  /api/dict/install                        → InstallState (앱 안 사전 내려받기의 진행)
+ *   POST /api/dict/install                        → 내려받기 시작(이미 돌고 있으면 그대로). 202 InstallState
+ *
+ * 사전 파일이 없으면 503 { error, hint, needImport: true } — 화면은 [사전 내려받기] 버튼을 보인다(05 §2.4).
  * 숙련도(mastery)는 T16 카드에서 구한다. 그 글자가 든 카드가 없으면 null(화면은 회색).
  */
 import type { Context } from "hono";
 import type { Card } from "../../core/srs.ts";
 import { parseKey } from "../../core/srs.ts";
 import { getCards } from "../cards.ts";
-import { type Dict, IMPORT_HINT, type KanjiRow, SOURCES, openDict, toHiragana } from "../dict/index.ts";
+import { type Dict, IMPORT_HINT, type KanjiRow, SOURCES, createInstaller, openDict, toHiragana } from "../dict/index.ts";
 import { NotFoundError, readText, scanTexts } from "../library.ts";
 import { ValidationError } from "../store.ts";
 import { type WordPlace, analyzeText, lineText, wordKey, wordsWhere } from "../wordIndex.ts";
@@ -25,7 +28,7 @@ export type KanjiSentence = { id: string; title: string; line: number; text: str
 export type SplitToken = { surface: string; basic: string; reading: string; pos: string; key: string; start: number; end: number };
 
 /** 사전 없음 안내(05 §2.4) */
-export const MISSING_MESSAGE = "사전이 없습니다. 먼저 npm run import:dict 를 실행하세요";
+export const MISSING_MESSAGE = "사전이 없습니다. 사전을 먼저 내려받으세요";
 
 const SENTENCE_MAX = 5;
 const WORDS_MAX = 12;
@@ -109,10 +112,20 @@ export async function sentencesWith(textsDir: string, char: string, n = SENTENCE
 export const register: Register = (app, ctx) => {
   const dict = (): Dict | null => openDict(ctx.paths().dataDir);
 
+  const installer = createInstaller({ fetch: ctx.dictFetch });
+
   app.get("/api/dict/status", (c) => {
+    const install = installer.status();
     const d = dict();
-    if (!d) return c.json({ ready: false, hint: IMPORT_HINT, error: MISSING_MESSAGE });
-    return c.json({ ready: true, hint: IMPORT_HINT, ...d.status() });
+    if (!d) return c.json({ ready: false, hint: IMPORT_HINT, error: MISSING_MESSAGE, install });
+    return c.json({ ready: true, hint: IMPORT_HINT, ...d.status(), install });
+  });
+
+  app.get("/api/dict/install", (c) => c.json(installer.status()));
+  app.post("/api/dict/install", (c) => {
+    // 끝나기를 기다리지 않는다. 화면이 GET으로 진행을 묻는다
+    void installer.start(ctx.paths().dataDir);
+    return c.json(installer.status(), 202);
   });
 
   app.get("/api/dict/word", async (c) => {

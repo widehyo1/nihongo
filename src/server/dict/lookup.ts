@@ -189,5 +189,5 @@ export function closeDicts(): void {
   cache.clear();
 }
 
-/** 가져오기 명령 안내 문구 */
-export const IMPORT_HINT = "npm run import:dict -- --download all --kanji '<상용한자 zip>'";
+/** 사전이 없을 때의 안내 문구. 화면은 이 문구 대신 [사전 내려받기] 버튼을 보인다(src/web/dictInstall.ts) */
+export const IMPORT_HINT = "설정 화면의 [사전 내려받기]를 누르세요. 명령으로는 npm run import:dict -- --download all";

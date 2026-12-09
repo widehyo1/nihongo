@@ -10,6 +10,7 @@
  */
 import "./dictPanel.css";
 import { DictMissingError, type DictEntry, type KanjiRow, type SourceInfo, type WordResult, dictApi, kankenLabel } from "./dict-api.ts";
+import { DICT_INSTALL_SLOT, mountDictInstall } from "./dictInstall.ts";
 import { esc, readingHref } from "./dom.ts";
 
 /** 줄 주소(06 §5.2). text는 그 줄 글자열(단어장 문맥) */
@@ -110,10 +111,12 @@ export function createDictPanel(onClose: () => void = () => {}): DictPanel {
       r = await dictApi.word(item.word, item.reading);
     } catch (e) {
       if (my !== seq) return;
-      const hint = e instanceof DictMissingError ? `<p><code>${esc(e.hint)}</code></p>` : "";
+      const missing = e instanceof DictMissingError;
       body.innerHTML = `
         <p class="dict-head"><span class="dict-word" lang="ja">${esc(item.word)}</span></p>
-        <p class="error">${esc((e as Error).message)}</p>${hint}${linksHtml(item.word)}`;
+        <p class="error">${esc((e as Error).message)}</p>${missing ? DICT_INSTALL_SLOT : ""}${linksHtml(item.word)}`;
+      // 받고 나면 같은 단어를 다시 찾는다
+      if (missing) mountDictInstall(body, () => void show(item));
       return;
     }
     if (my !== seq) return;
