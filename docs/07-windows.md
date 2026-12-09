@@ -4,6 +4,22 @@ macOS의 `/Applications/Nihongo.app`(`just -g mac app`)과 같은 실행기를 W
 
 ## 1. 처음 한 번
 
+### 1.1 쉬운 방법: `설치.cmd`
+
+압축을 푼(또는 git으로 받은) 폴더에서 **`설치.cmd`를 더블클릭**한다. Node·Git을 미리 깔 필요가 없고 명령어도 치지 않는다. 순서는 [README](../README.md#windows-더블클릭-설치).
+
+`설치.cmd` → `tools/windows/setup.ps1`이 하는 일:
+
+1. Node: PATH에 `.nvmrc` 이상인 node가 있으면 그것을 쓴다. 없으면 nodejs.org의 zip을 `%LOCALAPPDATA%\Nihongo\node`에 받는다(SHA-256 확인, PATH와 시스템 설정은 건드리지 않음).
+2. `npm ci` (이미 받았고 `package-lock.json`이 그대로면 건너뜀)
+3. 화면 빌드
+4. 바로가기(`install-shortcut.ps1`)
+5. 앱 열기(`launch.ps1`)
+
+`-ExecutionPolicy Bypass`로 부르므로 실행 정책을 바꿀 필요가 없다. 실패하면 창이 닫히지 않고 이유를 보여 준다.
+
+### 1.2 직접 설치 (개발용)
+
 1. 설치: [Git](https://git-scm.com/download/win), Node **24.22 이상**, Chrome(없으면 Edge를 쓴다).
    - Node는 [nvm-windows](https://github.com/coreybutler/nvm-windows)를 권한다. nvm-windows는 `.nvmrc`를 자동으로 읽지 않으므로 버전을 직접 준다.
      ```powershell
@@ -56,10 +72,14 @@ npm run import:dict -- --download all --kanji "일본상용한자 2136자 Ver 2.
 3. 전용 프로필(`%LOCALAPPDATA%\Nihongo\chrome`)의 Chrome 앱 창을 연다. 주소에 빌드 시각(`?b=`)을 붙여 옛 화면 캐시를 피하고, 번역 팝업을 끈다.
 4. 그 창을 모두 닫으면 이 실행기가 띄운 서버를 끈다.
 
+node는 `common.ps1`의 `Find-Node`가 찾는다: PATH의 node가 `.nvmrc` 이상이면 그것, 아니면 `설치.cmd`가 받아 둔 전용 Node.
+
 로그: `%LOCALAPPDATA%\Nihongo\nihongo.log`. 서버가 뜨지 않으면 저장소 폴더에서 `npm start`로 오류를 본다.
 
 ## 5. 알려진 점
 
 - `.ps1` 파일은 UTF-8(BOM)으로 저장되어 있다. 편집기로 고칠 때 BOM을 지우면 Windows PowerShell 5.1에서 한글 메시지가 깨진다. 줄 끝은 `.gitattributes`로 CRLF.
-- 이 실행기는 macOS에서 작성했다. 2026-12-09에 Windows에서 설치(nvm-windows, `npm ci`, `npm run app:windows`)와 앱 창 실행을 확인했다.
+- 이 실행기는 macOS에서 작성했다. 2026-12-09에 Windows 11에서 직접 설치(nvm-windows, `npm ci`, `npm run app:windows`)와 앱 창 실행을 확인했다.
+- `설치.cmd`는 2026-12-09에 Node가 PATH에 없는 상태, 공백과 한글이 든 경로에서 Node 받기·`npm ci`·빌드·서버 응답까지 확인했다(15초). 바로가기 만들기와 앱 열기 단계는 `설치.cmd`를 거쳐서는 아직 돌려 보지 않았다.
 - IME 모드에서 Microsoft IME는 치는 동안 예측 후보만 보여 준다. Space로 변환하고, 한 번 더 누르면 변환 후보 목록이 뜬다. 앱은 조합 중의 키를 건드리지 않는다.
+- Microsoft IME는 짧은 입력에서 드문 한자를 첫 후보로 주지 않는다. 변환 엔진(`MSIME.Japan`)으로 확인: `ないだ` → `ないだ`, `ないだしかい` → `ないだし会`, `うみがないだ` → `海が凪いだ`, `なぎ` → `凪`. 한자만 먼저 확정하거나(`なぎ` → `凪`, 이어서 `いだ`) 후보 목록에서 고른다.

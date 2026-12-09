@@ -26,12 +26,11 @@ function Get-NewerFile([string[]]$paths, [datetime]$than) {
 
 Write-Log '--- 시작'
 
-# node: PATH(nvm-windows·공식 설치본 모두 PATH에 둔다)
-$node = (Get-Command node -ErrorAction SilentlyContinue).Source
-if (-not $node) { Show-Alert "node를 찾지 못했습니다. Node 24 이상을 설치하세요(nvm-windows 권장).`n$Log"; exit 1 }
-$major = [int](& $node -p "process.versions.node.split('.')[0]")
-if ($major -lt 24) { Show-Alert "Node 24 이상이 필요합니다: $node (v$major)"; exit 1 }
-if (-not (Test-Path (Join-Path $Repo 'node_modules'))) { Show-Alert "의존성이 없습니다. 저장소 폴더에서 npm ci 를 먼저 실행하세요.`n$Repo"; exit 1 }
+# node: PATH의 것(nvm-windows·공식 설치본)이나 설치.cmd가 받아 둔 전용 Node (common.ps1)
+. (Join-Path $PSScriptRoot 'common.ps1')
+$node = Find-Node
+if (-not $node) { Show-Alert "Node $NihongoNodeVersion 이상을 찾지 못했습니다. 앱 폴더의 '설치.cmd'를 다시 실행하세요.`n$Repo"; exit 1 }
+if (-not (Test-Path (Join-Path $Repo 'node_modules'))) { Show-Alert "필요한 꾸러미가 없습니다. 앱 폴더의 '설치.cmd'를 실행하세요.`n$Repo"; exit 1 }
 
 # 포트: 설정 파일(%USERPROFILE%\.config\nihongo\config.json)의 port
 $port = 4649

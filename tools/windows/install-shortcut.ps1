@@ -1,5 +1,5 @@
 ﻿# Nihongo 바로가기를 바탕화면과 시작 메뉴에 만든다 (Windows). 저장소를 옮기면 다시 실행한다.
-#   npm run app:windows   또는   powershell -ExecutionPolicy Bypass -File tools\windows\install-shortcut.ps1
+#   설치.cmd(setup.ps1)가 부른다. 따로 부르려면 npm run app:windows   또는   powershell -ExecutionPolicy Bypass -File tools\windows\install-shortcut.ps1
 # 이 파일은 UTF-8(BOM)로 저장해야 한글이 깨지지 않는다.
 $ErrorActionPreference = 'Stop'
 
@@ -8,8 +8,9 @@ $icon = Join-Path $PSScriptRoot 'nihongo.ico'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Write-Warning 'node가 PATH에 없습니다. Node 24 이상을 설치하세요.' }
-if (-not (Test-Path (Join-Path $repo 'node_modules'))) { Write-Warning "의존성이 없습니다. 먼저 저장소에서 npm ci 를 실행하세요: $repo" }
+. (Join-Path $PSScriptRoot 'common.ps1')
+if (-not (Find-Node)) { Write-Warning "Node $NihongoNodeVersion 이상이 없습니다. 저장소 폴더의 '설치.cmd'를 실행하세요." }
+if (-not (Test-Path (Join-Path $repo 'node_modules'))) { Write-Warning "의존성이 없습니다. 저장소 폴더의 '설치.cmd'를 실행하세요: $repo" }
 
 $shell = New-Object -ComObject WScript.Shell
 $dirs = @(

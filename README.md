@@ -35,25 +35,20 @@ npm start                  # 화면을 빌드하고 서버를 띄운다
 "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" --app=http://localhost:4649 --window-size=1100,800
 ```
 
-### Windows (바탕화면 바로가기)
+### Windows (더블클릭 설치)
 
-PowerShell에서 한다. WSL 안의 저장소는 `node_modules`가 리눅스용이라 쓸 수 없으므로 Windows 쪽에 따로 받는다.
+명령어를 칠 필요가 없다. Node·Git을 미리 깔지 않아도 된다.
 
-```powershell
-winget install CoreyButler.NVMforWindows      # 설치 뒤 PowerShell을 새로 연다
-nvm install 24.22.1
-nvm use 24.22.1
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   # npm.ps1 실행 허용 (한 번)
+1. 앱 폴더를 받는다: GitHub 저장소 화면의 **Code → Download ZIP**, 또는 받은 zip 파일.
+2. zip을 **압축 풀기** 한다(zip 안에서 바로 실행하면 안 된다). 푼 폴더가 앱 본체이므로 `문서` 같은 지워지지 않을 곳에 둔다.
+3. 폴더 안의 **`설치.cmd`** 를 더블클릭한다. "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**.
+4. 몇 분 뒤 앱 창이 열리고, 바탕화면과 시작 메뉴에 **Nihongo 타자연습** 이 생긴다. 다음부터는 이 바로가기로 연다.
 
-cd $HOME
-git clone https://github.com/widehyo1/nihongo.git
-cd nihongo
-npm ci
-npm run app:windows        # 바탕화면·시작 메뉴에 "Nihongo 타자연습"
-```
+`설치.cmd`가 하는 일: 맞는 Node가 없으면 nodejs.org에서 전용 Node를 `%LOCALAPPDATA%\Nihongo\node`에 받고(관리자 권한 불필요, 체크섬 확인), 필요한 꾸러미 받기, 화면 빌드, 바로가기 만들기. 인터넷이 필요하다. 다시 실행해도 되고, 새 버전 폴더로 바꾸거나 폴더를 옮긴 뒤에도 다시 실행한다.
 
-바로가기를 열면 빌드 확인 → 서버 실행 → 앱 창 열기를 하고, 창을 닫으면 서버를 끈다.
-자세한 동작, 자료 옮기기, 문제 해결은 [docs/07-windows.md](docs/07-windows.md).
+- zip으로 건네줄 때: `git archive --format=zip -o nihongo.zip HEAD` (비공개 저장소라 Download ZIP은 권한이 있는 계정만 된다).
+- WSL 안의 저장소는 `node_modules`가 리눅스용이라 Windows에서 쓸 수 없다. Windows 쪽에 따로 받는다.
+- 직접 설치(Git·nvm-windows), 자료 옮기기, 문제 해결은 [docs/07-windows.md](docs/07-windows.md).
 
 ### macOS (앱)
 
@@ -90,6 +85,7 @@ IME 확정 비교 모드는 OS의 일본어 입력기를 그대로 쓴다. 앱�
 
 - **macOS**: 라이브 변환이 켜져 있으면 치는 대로 변환된다.
 - **Windows (Microsoft IME)**: 치는 동안 뜨는 목록은 예측 후보다. **Space**로 변환하고, 한 번 더 누르면 변환 후보 목록이 뜬다. Enter로 확정한다.
+  - 짧게 끊어 치면 원하는 한자가 첫 후보가 아닐 수 있다. 예: `ないだ`만 치면 가나 그대로가 첫 후보이고 `凪いだ`는 후보 목록 뒤쪽에 있다. 이럴 때는 `なぎ` → `凪`로 한자만 먼저 확정하고 `いだ`를 잇거나, 후보 목록에서 고른다(한 번 고르면 IME가 기억한다).
 
 ## 개발
 
