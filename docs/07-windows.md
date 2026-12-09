@@ -7,9 +7,15 @@ macOS의 `/Applications/Nihongo.app`(`just -g mac app`)과 같은 실행기를 W
 1. 설치: [Git](https://git-scm.com/download/win), Node **24.22 이상**, Chrome(없으면 Edge를 쓴다).
    - Node는 [nvm-windows](https://github.com/coreybutler/nvm-windows)를 권한다. nvm-windows는 `.nvmrc`를 자동으로 읽지 않으므로 버전을 직접 준다.
      ```powershell
+     winget install CoreyButler.NVMforWindows   # 설치 뒤 PowerShell을 새로 연다
      nvm install 24.22.1
      nvm use 24.22.1
      ```
+   - `npm`이 "이 시스템에서 스크립트를 실행할 수 없으므로 ... npm.ps1"로 막히면 실행 정책을 한 번 풀어 준다(관리자 권한 불필요). 풀지 않으려면 `npm.cmd ci`처럼 `npm.cmd`로 부른다.
+     ```powershell
+     Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+     ```
+   - WSL에 Node가 있어도 Windows PowerShell에서는 보이지 않는다. WSL 안의 저장소도 `node_modules`가 리눅스용이라 쓸 수 없으므로 Windows 쪽에 따로 받는다.
 2. 받기와 의존성 (PowerShell):
    ```powershell
    cd $HOME
@@ -55,4 +61,5 @@ npm run import:dict -- --download all --kanji "일본상용한자 2136자 Ver 2.
 ## 5. 알려진 점
 
 - `.ps1` 파일은 UTF-8(BOM)으로 저장되어 있다. 편집기로 고칠 때 BOM을 지우면 Windows PowerShell 5.1에서 한글 메시지가 깨진다. 줄 끝은 `.gitattributes`로 CRLF.
-- 이 실행기는 macOS에서 작성했고, 작성 시점에 Windows에서 실행해 보지 않았다. 처음 실행에서 오류가 나면 로그와 함께 고친다.
+- 이 실행기는 macOS에서 작성했다. 2026-12-09에 Windows에서 설치(nvm-windows, `npm ci`, `npm run app:windows`)와 앱 창 실행을 확인했다.
+- IME 모드에서 Microsoft IME는 치는 동안 예측 후보만 보여 준다. Space로 변환하고, 한 번 더 누르면 변환 후보 목록이 뜬다. 앱은 조합 중의 키를 건드리지 않는다.
