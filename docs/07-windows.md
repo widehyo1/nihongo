@@ -8,6 +8,8 @@ macOS의 `/Applications/Nihongo.app`(`just -g mac app`)과 같은 실행기를 W
 
 압축을 푼(또는 git으로 받은) 폴더에서 **`설치.cmd`를 더블클릭**한다. Node·Git을 미리 깔 필요가 없고 명령어도 치지 않는다. 순서는 [README](../README.md#windows-더블클릭-설치).
 
+먼저 선택 창(`tools/windows/options.ps1`)이 뜬다: 바로가기 만들기(기본 체크), Google 일본어 입력 설치(기본 해제, 이미 있으면 "이미 설치되어 있습니다"로 잠김). 취소하면 아무것도 하지 않는다.
+
 `설치.cmd` → `tools/windows/setup.ps1`이 하는 일:
 
 1. Node: PATH에 `.nvmrc` 이상인 node가 있으면 그것을 쓴다. 없으면 nodejs.org의 zip을 `%LOCALAPPDATA%\Nihongo\node`에 받는다(SHA-256 확인, PATH와 시스템 설정은 건드리지 않음).
@@ -15,6 +17,12 @@ macOS의 `/Applications/Nihongo.app`(`just -g mac app`)과 같은 실행기를 W
 3. 화면 빌드
 4. 바로가기(`install-shortcut.ps1`)
 5. 앱 열기(`launch.ps1`)
+
+Google 일본어 입력에 체크했으면 4와 5 사이에 `winget install --id Google.JapaneseIME`를 부른다(Windows의 허용 창이 한 번 뜬다). winget이 없거나 실패하면 내려받기 쪽(<https://www.google.co.jp/ime>)을 열고, 앱 설치는 그대로 끝낸다.
+
+Google 일본어 입력을 기본 해제로 둔 이유: 기본 입력 방식인 로마자 직접 입력에는 IME가 필요 없고, 입력기는 이 앱 밖의 모든 프로그램에 영향을 주는 시스템 설정이라 사용자가 고르게 한다.
+
+선택 창 없이 돌리기(시험·자동화): `설치.cmd -NoDialog`, `-GoogleIme`, `-NoShortcut`, `-NoLaunch`, `-Portable`.
 
 `-ExecutionPolicy Bypass`로 부르므로 실행 정책을 바꿀 필요가 없다. 실패하면 창이 닫히지 않고 이유를 보여 준다.
 
@@ -83,3 +91,15 @@ node는 `common.ps1`의 `Find-Node`가 찾는다: PATH의 node가 `.nvmrc` 이�
 - `설치.cmd`는 2026-12-09에 Node가 PATH에 없는 상태, 공백과 한글이 든 경로에서 Node 받기·`npm ci`·빌드·서버 응답까지 확인했다(15초). 바로가기 만들기와 앱 열기 단계는 `설치.cmd`를 거쳐서는 아직 돌려 보지 않았다.
 - IME 모드에서 Microsoft IME는 치는 동안 예측 후보만 보여 준다. Space로 변환하고, 한 번 더 누르면 변환 후보 목록이 뜬다. 앱은 조합 중의 키를 건드리지 않는다.
 - Microsoft IME는 짧은 입력에서 드문 한자를 첫 후보로 주지 않는다. 변환 엔진(`MSIME.Japan`)으로 확인: `ないだ` → `ないだ`, `ないだしかい` → `ないだし会`, `うみがないだ` → `海が凪いだ`, `なぎ` → `凪`. 한자만 먼저 확정하거나(`なぎ` → `凪`, 이어서 `いだ`) 후보 목록에서 고른다.
+- 선택 창은 2026-12-09에 창을 만드는 데까지만 확인했다(화면에 띄워 눌러 보지는 않았다). Google 일본어 입력 단계는 이미 설치된 컴퓨터에서 "이미 설치되어 있습니다"로 넘어가는 것만 확인했고, winget으로 실제 설치하는 경로는 돌려 보지 않았다.
+
+## 6. Google 일본어 입력
+
+IME 모드(한자로 변환해 확정한 글자를 원문과 비교)를 쓸 때 권한다. 로마자 직접 입력만 쓰면 필요 없다.
+
+1. 설치: `설치.cmd`의 선택 창에서 **Google 일본어 입력도 설치**에 체크한다. 따로 설치하려면 <https://www.google.co.jp/ime> 에서 받아 실행하거나 `winget install Google.JapaneseIME`.
+2. 전환: **Windows + Space**로 "Google 日本語入力"을 고른다. 작업 표시줄 오른쪽의 입력기 표시를 눌러도 된다. 목록에 없으면 로그아웃했다가 다시 로그인한다.
+3. 쓰기: 가나를 치고 **Space**로 변환, 한 번 더 누르면 후보 목록, **Enter**로 확정.
+4. (선택) 설정 → 시간 및 언어 → 언어 및 지역 → 일본어 → 언어 옵션에서 Microsoft IME를 지우면 입력기가 하나만 남는다.
+
+왜 바꾸는가(2026-12-09 확인): Microsoft IME의 변환 엔진은 `ないだ` → `ないだ`, `ないだしかい` → `ないだし会`를 낸다. Google 일본어 입력의 공개판인 Mozc 사전에는 `凪い`(읽기 `ない`)가 들어 있어 `凪いだ`로 변환할 수 있다. 다만 같은 읽기의 `ない`·`無い`가 훨씬 흔해서 `ないだ`만 치면 Google에서도 첫 후보는 아닐 수 있다. 후보 목록에서 한 번 고르면 그다음부터는 먼저 나온다.

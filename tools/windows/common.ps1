@@ -23,3 +23,8 @@ function Find-Node {
   }
   return $null
 }
+
+# Google 일본어 입력이 설치되어 있는가 (TSF 입력기 등록으로 본다)
+function Test-GoogleIme {
+  return (Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{D5A86FD5-5308-47EA-AD16-9C4EB160EC3C}')
+}

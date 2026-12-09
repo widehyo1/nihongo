@@ -1,12 +1,15 @@
 ﻿# Nihongo 설치 (Windows). 저장소 루트의 "설치.cmd"를 더블클릭하면 이 파일이 돈다. 명령어를 칠 필요가 없다.
 #   1) Node: PATH에 맞는 버전이 있으면 그것, 없으면 nodejs.org에서 전용 Node를 %LOCALAPPDATA%\Nihongo\node 에 받는다(관리자 권한 불필요)
 #   2) 의존성(npm ci)   3) 화면 빌드   4) 바탕화면·시작 메뉴 바로가기   5) 앱 열기
+# 시작할 때 선택 창(options.ps1)에서 바로가기와 Google 일본어 입력 설치 여부를 고른다.
 # 다시 실행해도 된다(이미 된 단계는 건너뛴다). 새 버전으로 바꾼 뒤에도 이 파일을 다시 실행한다.
 # 이 파일은 UTF-8(BOM)로 저장해야 한글이 깨지지 않는다.
 param(
   [switch]$Portable,     # PATH의 node를 쓰지 않고 전용 Node를 받는다
   [switch]$NoShortcut,
-  [switch]$NoLaunch
+  [switch]$NoLaunch,
+  [switch]$NoDialog,     # 선택 창 없이 진행(기본값: 바로가기 만듦, Google 일본어 입력 설치 안 함)
+  [switch]$GoogleIme     # 선택 창 없이 Google 일본어 입력도 설치
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Windows PowerShell 5.1은 진행 막대 때문에 내려받기가 느려진다
@@ -50,6 +53,40 @@ function Install-PortableNode {
   Remove-Item $zip -Force
 }
 
+# Google 일본어 입력: winget이 있으면 그것으로, 없으면 내려받기 쪽을 연다. 실패해도 앱 설치는 끝낸다.
+function Install-GoogleIme {
+  if (Test-GoogleIme) { Write-Host '이미 설치되어 있습니다.'; return }
+  $winget = Get-Command winget -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($winget) {
+    Write-Host 'Windows가 "이 앱이 디바이스를 변경하도록 허용하시겠어요?"라고 물으면 [예]를 누르세요.'
+    & $winget.Source install --id Google.JapaneseIME -e --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -eq 0 -or (Test-GoogleIme)) {
+      Write-Host '설치했습니다. 키보드의 [Windows] + [Space]를 눌러 "Google 日本語入力"을 고르면 됩니다.'
+      Write-Host '목록에 보이지 않으면 Windows에서 로그아웃했다가 다시 로그인하세요.'
+      return
+    }
+    Write-Host '자동 설치가 되지 않았습니다.' -ForegroundColor Yellow
+  }
+  Write-Host '내려받기 쪽을 엽니다. 받은 파일을 실행해 설치하세요: https://www.google.co.jp/ime' -ForegroundColor Yellow
+  Start-Process 'https://www.google.co.jp/ime'
+}
+
+$wantIme = [bool]$GoogleIme
+if (-not ($NoDialog -or $GoogleIme)) {
+  $picked = $null
+  try {
+    . (Join-Path $PSScriptRoot 'options.ps1')
+    $picked = Show-SetupOptions -ImeInstalled (Test-GoogleIme)
+  } catch {
+    # 창을 띄우지 못하면 기본값으로 진행한다
+    Write-Host "선택 창을 열지 못해 기본값으로 진행합니다. $($_.Exception.Message)" -ForegroundColor Yellow
+    $picked = @{ Shortcut = $true; GoogleIme = $false }
+  }
+  if ($null -eq $picked) { Write-Host '설치를 취소했습니다.'; Start-Sleep -Seconds 2; exit 0 }
+  if (-not $picked.Shortcut) { $NoShortcut = $true }
+  $wantIme = [bool]$picked.GoogleIme
+}
+
 Write-Host 'Nihongo 타자연습을 설치합니다. 몇 분 걸릴 수 있습니다. 이 창을 닫지 마세요.' -ForegroundColor Green
 Write-Host "설치 폴더: $NihongoRepo"
 
@@ -88,6 +125,11 @@ Write-Host '빌드했습니다.'
 Step '4/5 바로가기 만들기'
 if ($NoShortcut) { Write-Host '건너뜁니다.' }
 else { & (Join-Path $PSScriptRoot 'install-shortcut.ps1') }
+
+if ($wantIme) {
+  Step '추가: Google 일본어 입력'
+  try { Install-GoogleIme } catch { Write-Host "Google 일본어 입력을 설치하지 못했습니다. $($_.Exception.Message)" -ForegroundColor Yellow }
+}
 
 Step '5/5 앱 열기'
 if ($NoLaunch) { Write-Host '건너뜁니다.' }
