@@ -53,6 +53,7 @@ export type ResultRecord = {
   typos: Record<string, number>;
 };
 export type TextBody = { id: string; title: string; sha1: string; lines: Line[] };
+export type TextRaw = { id: string; title: string; sha1: string; raw: string };
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -65,6 +66,17 @@ export const api = {
   config: () => getJson<ClientConfig>("/api/config"),
   texts: () => getJson<TextEntry[]>("/api/texts"),
   text: (id: string) => getJson<TextBody>(`/api/texts/${encodeURIComponent(id)}`),
+  textRaw: (id: string) => getJson<TextRaw>(`/api/text-raw?id=${encodeURIComponent(id)}`),
+  putTextRaw: async (id: string, body: { sha1: string; raw: string }): Promise<TextBody & { raw: string }> => {
+    const res = await fetch(`/api/text-raw?id=${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const out = (await res.json()) as TextBody & { raw: string; error?: string };
+    if (!res.ok) throw new Error(out.error ?? `원문 저장 실패: ${res.status}`);
+    return out;
+  },
   putReading: async (
     id: string,
     body: { sha1: string; line: number; start: number; end: number; reading: string | null },

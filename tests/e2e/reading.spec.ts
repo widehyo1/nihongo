@@ -71,3 +71,29 @@ test("연습을 시작하면 읽기 고치기 링크가 숨고, 결과 화면에
   await page.getByTestId("result").getByRole("link", { name: "읽기 고치기" }).click();
   await expect(page.locator(".reading .rline").first()).toBeVisible();
 });
+
+test("원문 수정: 앱 안에서 후리가나를 고쳐 미리 보고 저장한다", async ({ page, request }) => {
+  // 원본을 기억해 두었다가 테스트 뒤에 되돌린다
+  const orig = (await (await request.get(`/api/text-raw?id=${encodeURIComponent(ID)}`)).json()) as { sha1: string; raw: string };
+  try {
+    await page.goto(`/#/reading/${encodeURIComponent(ID)}`);
+    await page.getByRole("button", { name: "원문 수정" }).click();
+    const ta = page.getByLabel("원문 수정");
+    await expect(ta).toBeVisible();
+    await expect(ta).toHaveValue(orig.raw);
+
+    // 괄호 읽기를 넣으면 변환 버튼이 나타나고, 누르면 ＜＞로 바뀌어 미리보기에 루비가 보인다
+    await ta.fill("# 今日の天気\n今日（こんにち）は良い天気です。\n｜明日＜あした＞は雨が降るでしょう。\n");
+    const conv = page.getByRole("button", { name: /괄호 읽기 → ＜＞/ });
+    await expect(conv).toBeVisible();
+    await conv.click();
+    await expect(page.locator(".raw-olines ruby").first()).toHaveText("今日こんにち");
+
+    await page.locator(".raw-editor .raw-save").click();
+    await expect(page.locator(".vocab-toast")).toContainText("원문을 저장했습니다");
+    await expect(page.locator('.rline[data-line="0"] .seg.file', { hasText: "今日" }).locator("rt")).toHaveText("こんにち");
+  } finally {
+    const cur = (await (await request.get(`/api/text-raw?id=${encodeURIComponent(ID)}`)).json()) as { sha1: string };
+    await request.put(`/api/text-raw?id=${encodeURIComponent(ID)}`, { data: { sha1: cur.sha1, raw: orig.raw } });
+  }
+});

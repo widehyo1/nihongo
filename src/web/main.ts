@@ -44,18 +44,26 @@ function splitHash(hash: string): { name: string; rest: string; query: URLSearch
   return { name: name ?? "", rest: decodeURIComponent(rest.join("/")), query: new URLSearchParams(q ?? "") };
 }
 let cleanup: () => void = () => {};
+let routeSeq = 0;
 
 // 어느 화면에서 연 사전 패널이든 [단어장에 넣기]를 받는다(한자 카드 등). 화면이 먼저 받았으면 handleAddVocab이 건너뛴다.
 document.addEventListener(DICT_ADD_VOCAB, (e) => void handleAddVocab(e));
 
 async function route() {
+  const my = ++routeSeq;
   cleanup();
   cleanup = () => {};
+  // 화면을 바꾸기 전에 활성 입력 칸(IME 포함)과 선택 영역을 먼저 풀어, 새 화면의 입력 칸으로 상태가 새지 않게 한다.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  window.getSelection()?.removeAllRanges();
+  const view = document.createElement("div");
+  root.replaceChildren(view);
   const hash = location.hash || "#/";
   updateNav(hash);
   const h = splitHash(hash);
   const m = /^#\/practice\/([^?]+)(?:\?(.*))?$/.exec(hash);
   try {
+    let next: () => void;
     if (m) {
       const q = new URLSearchParams(m[2] ?? "");
       const mode = q.get("mode") === "test" ? "test" : "free";
@@ -63,28 +71,34 @@ async function route() {
       const seg = Math.max(0, Number.parseInt(q.get("seg") ?? "0", 10) || 0);
       const inputQ = q.get("input");
       const input = inputQ === "ime" || inputQ === "romaji" ? inputQ : undefined;
-      cleanup = await showPractice(root, decodeURIComponent(m[1]!), mode, from, seg, input);
+      next = await showPractice(view, decodeURIComponent(m[1]!), mode, from, seg, input);
     } else if (/^#\/reading\//.test(hash)) {
       const r = /^#\/reading\/([^?]+)(?:\?line=(\d+))?$/.exec(hash);
       if (!r) throw new Error("잘못된 주소");
-      cleanup = await showReading(root, decodeURIComponent(r[1]!), Number(r[2] ?? 0));
+      next = await showReading(view, decodeURIComponent(r[1]!), Number(r[2] ?? 0));
     } else if (h.name === "import") {
-      cleanup = await showImport(root, h.query, h.rest);
+      next = await showImport(view, h.query, h.rest);
     } else if (h.name === "vocab") {
-      cleanup = await showVocab(root, h.query, h.rest);
+      next = await showVocab(view, h.query, h.rest);
     } else if (h.name === "kanji") {
-      cleanup = await showKanji(root, h.query, h.rest);
+      next = await showKanji(view, h.query, h.rest);
     } else if (h.name === "study") {
-      cleanup = await showStudy(root, h.query, h.rest);
+      next = await showStudy(view, h.query, h.rest);
     } else if (hash === "#/kana") {
-      cleanup = await showKana(root);
+      next = await showKana(view);
     } else if (hash === "#/settings") {
-      cleanup = await showSettings(root);
+      next = await showSettings(view);
     } else {
-      cleanup = await showList(root);
+      next = await showList(view);
     }
+    if (my !== routeSeq) {
+      next();
+      return;
+    }
+    cleanup = next;
   } catch (e) {
-    root.innerHTML = `<p class="error">${esc((e as Error).message)}</p><p><a href="#/">목록으로</a></p>`;
+    if (my !== routeSeq) return;
+    view.innerHTML = `<p class="error">${esc((e as Error).message)}</p><p><a href="#/">목록으로</a></p>`;
   }
 }
 

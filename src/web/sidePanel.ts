@@ -5,7 +5,7 @@
  * 사전 탭을 막아야 하는 때(연습 중, 06 §9-1)는 setDictAllowed(false)로 막는다.
  */
 import "./sidePanel.css";
-import { type DictContext, type DictPanel, createDictPanel } from "./dictPanel.ts";
+import { type DictContext, type DictOpenOptions, type DictPanel, createDictPanel } from "./dictPanel.ts";
 import { KANA_URL } from "./kana.ts";
 
 export type SideTab = "kana" | "dict";
@@ -106,10 +106,11 @@ export function createSidePanel(onClose: () => void = () => {}): SidePanel {
 
   return {
     el,
-    open(word: string, context?: DictContext, reading?: string | null) {
+    open(word: string, context?: DictContext, reading?: string | null, opts?: DictOpenOptions) {
       if (!dictAllowed) return;
+      dictUsed = true;
       showTab("dict");
-      dict.open(word, context, reading);
+      dict.open(word, context, reading, opts);
     },
     close,
     isOpen: () => !el.hidden,

@@ -6,8 +6,9 @@
  * - 폴더 = textsDir의 하위 디렉터리 (docs/06 §4.1). 트리는 listFolders, 조작은 folders.ts.
  */
 import { createHash } from "node:crypto";
-import { readFile, readdir, realpath, stat } from "node:fs/promises";
+import { readFile, readdir, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
+import { normalizeNewlines } from "../core/lyrics.ts";
 import { type Document, parseDocument } from "../core/text.ts";
 
 export class PathError extends Error {}
@@ -154,6 +155,28 @@ export async function readText(root: string, id: string): Promise<LoadedText> {
     if (!(e instanceof NotFoundError)) throw e;
   }
   return { id, doc, sha1, readingLines };
+}
+
+/** 글 원본 텍스트를 읽는다(앱 내 원문 수정용). 줄바꿈은 \n으로 맞추고 BOM은 뗀다. */
+export async function readTextRaw(root: string, id: string): Promise<{ id: string; title: string; sha1: string; raw: string }> {
+  const path = await resolveTextPath(root, id);
+  const buf = await readFile(path);
+  const sha1 = createHash("sha1").update(buf).digest("hex");
+  const raw = normalizeNewlines(decodeText(buf).text);
+  const doc = parseDocument(raw, stem(id.split("/").pop()!));
+  return { id, title: doc.title, sha1, raw };
+}
+
+/** 글 원본 텍스트를 UTF-8로 원자적으로 덮어쓴다(임시 파일 → rename). */
+export async function writeTextRaw(root: string, id: string, raw: string): Promise<{ sha1: string; raw: string }> {
+  const path = await resolveTextPath(root, id);
+  let content = normalizeNewlines(raw);
+  if (!content.endsWith("\n")) content += "\n";
+  const buf = Buffer.from(content, "utf8");
+  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(tmp, buf);
+  await rename(tmp, path);
+  return { sha1: createHash("sha1").update(buf).digest("hex"), raw: content };
 }
 
 async function resolveReadingPath(root: string, id: string): Promise<string> {

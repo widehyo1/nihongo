@@ -1,10 +1,11 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../src/server/app.ts";
 import { DEFAULT_CONFIG } from "../../src/server/config.ts";
+import { readMeta, writeMeta } from "../../src/server/meta.ts";
 import type { Line } from "../../src/core/text.ts";
 
 const ROOT = fileURLToPath(new URL("../fixtures/texts", import.meta.url));
@@ -107,5 +108,59 @@ describe("PUT /api/texts/:id/reading", () => {
     expect((await put("天気.txt", { sha1: t.sha1, line: 0, start: 0, end: 1, reading: "abc" })).status).toBe(400);
     expect((await put("天気.txt", { sha1: t.sha1, line: 9, start: 0, end: 1, reading: "あ" })).status).toBe(400);
     expect((await put("天気.txt", { sha1: t.sha1, line: 0, start: 2, end: 2, reading: "あ" })).status).toBe(400);
+  });
+});
+
+describe("GET/PUT /api/text-raw", () => {
+  it("원문을 읽고 저장하며(sha1 갱신·루비 반영·메타 유지), 충돌은 409, 빈 본문은 400", async () => {
+    const tmpTexts = await mkdtemp(join(tmpdir(), "nihongo-raw-texts-"));
+    const tmpData = await mkdtemp(join(tmpdir(), "nihongo-raw-data-"));
+    try {
+      await writeFile(join(tmpTexts, "song.txt"), "# 元の曲\n星（ほし）が光る\n");
+      const localApp = createApp({ ...DEFAULT_CONFIG, textsDir: tmpTexts, dataDir: tmpData });
+
+      const getRes = await localApp.request("/api/text-raw?id=song.txt");
+      expect(getRes.status).toBe(200);
+      const before = (await getRes.json()) as { id: string; title: string; sha1: string; raw: string };
+      expect(before.title).toBe("元の曲");
+      expect(before.raw).toBe("# 元の曲\n星（ほし）が光る\n");
+
+      // 기존 메타데이터가 있으면 새 sha1로 이어진다
+      await writeMeta(tmpData, {
+        version: 1,
+        sha1: before.sha1,
+        textId: "song.txt",
+        source: "vocadb",
+        vocadbSongId: 123,
+        importedAt: new Date().toISOString(),
+        tags: [],
+      });
+
+      const put = (body: unknown) =>
+        localApp.request("/api/text-raw?id=song.txt", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+      expect((await put({ sha1: "wrong", raw: "# 元の曲\n星＜ほし＞が光る\n" })).status).toBe(409);
+      expect((await put({ sha1: before.sha1, raw: "   \n" })).status).toBe(400);
+      expect((await put({ sha1: before.sha1, raw: "# 題名だけ\n" })).status).toBe(400);
+
+      const saveRes = await put({ sha1: before.sha1, raw: "# 新しい曲\n星＜ほし＞が光る" });
+      expect(saveRes.status).toBe(200);
+      const after = (await saveRes.json()) as { title: string; sha1: string; raw: string; lines: Line[] };
+      expect(after.title).toBe("新しい曲");
+      expect(after.sha1).not.toBe(before.sha1);
+      expect(after.raw).toBe("# 新しい曲\n星＜ほし＞が光る\n");
+      expect(after.lines[0]!.segments[0]).toMatchObject({ surface: "星", reading: "ほし", ruby: true });
+      expect(await readFile(join(tmpTexts, "song.txt"), "utf8")).toBe("# 新しい曲\n星＜ほし＞が光る\n");
+
+      const nextMeta = await readMeta(tmpData, after.sha1);
+      expect(nextMeta).toMatchObject({ sha1: after.sha1, vocadbSongId: 123, title: "新しい曲" });
+    } finally {
+      await rm(tmpTexts, { recursive: true, force: true });
+      await rm(tmpData, { recursive: true, force: true });
+    }
   });
 });

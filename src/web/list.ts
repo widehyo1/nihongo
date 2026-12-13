@@ -107,7 +107,7 @@ export async function showList(root: HTMLElement): Promise<() => void> {
             .map((m) => `<button data-input="${m}" aria-pressed="${(preferredInput() ?? config.inputMode) === m}">${m === "romaji" ? "로마자" : "IME"}</button>`)
             .join("")}
         </span>
-        <input type="search" class="lib-search" placeholder="내 글 · VocaDB 검색" aria-label="서재 검색">
+        <input type="search" class="lib-search" autocomplete="off" spellcheck="false" placeholder="내 글 · VocaDB 검색" aria-label="서재 검색">
         <a class="kana-link" href="#/kana">가나 입력표</a>
       </header>
       <p class="lib-msg" role="status" hidden></p>
@@ -121,6 +121,10 @@ export async function showList(root: HTMLElement): Promise<() => void> {
   const mainEl = root.querySelector<HTMLElement>(".lib-main")!;
   const msgEl = root.querySelector<HTMLElement>(".lib-msg")!;
   const searchEl = root.querySelector<HTMLInputElement>(".lib-search")!;
+  searchEl.value = "";
+  requestAnimationFrame(() => {
+    if (!disposed && query === "" && document.activeElement !== searchEl && searchEl.value !== "") searchEl.value = "";
+  });
 
   function say(text: string, bad = false) {
     msgEl.hidden = text === "";

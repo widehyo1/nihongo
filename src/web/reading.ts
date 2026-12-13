@@ -8,12 +8,13 @@
  * - 고른 범위의 한자는 한자 카드(#/kanji/<字>)로 가는 링크로 보인다 (docs/06 §5.3, T19).
  * - ?line=N으로 열면 그 줄을 가운데에 두고 표시한다(단어장·사전 패널의 문장에서 올 때).
  */
-import type { Segment } from "../core/text.ts";
+import { convertParenReadings, findParenReadings, normalizeNewlines } from "../core/lyrics.ts";
+import { type Segment, parseLine } from "../core/text.ts";
 import { type TextBody, api } from "./api.ts";
 import { DICT_ADD_VOCAB } from "./dictPanel.ts";
 import { createSidePanel } from "./sidePanel.ts";
 import { esc, practiceHref } from "./dom.ts";
-import { type VocabMark, handleAddVocab, vocabApi } from "./vocab-api.ts";
+import { type VocabMark, handleAddVocab, toast, vocabApi } from "./vocab-api.ts";
 
 const isKanjiSurface = (s: string) => /[\p{Script=Han}々〆ヶ]/u.test(s);
 
@@ -28,6 +29,25 @@ function kind(s: Segment): string {
 function segHtml(s: Segment, i: number): string {
   const inner = s.ruby ? `<ruby>${esc(s.surface)}<rt>${esc(s.reading)}</rt></ruby>` : esc(s.surface);
   return `<span class="seg ${kind(s)}" data-i="${i}">${inner}</span>`;
+}
+
+/** 원문 수정 미리보기: 가져오기 화면과 같은 parseLine 규칙으로 루비를 그린다 */
+function rubyHtml(line: string): string {
+  return parseLine(line)
+    .map((s) => (s.ruby ? `<ruby>${esc(s.surface)}<rt>${esc(s.reading)}</rt></ruby>` : esc(s.surface)))
+    .join("");
+}
+
+function previewHtml(raw: string): string {
+  return normalizeNewlines(raw)
+    .replace(/\n$/, "")
+    .split("\n")
+    .map((l) => {
+      const m = /^#\s+(.+)$/.exec(l.trim());
+      if (m) return `<div class="ol title">${esc(m[1]!)}</div>`;
+      return `<div class="ol">${l.trim() === "" ? "&nbsp;" : rubyHtml(l)}</div>`;
+    })
+    .join("");
 }
 
 type Selection = { line: number; from: number; to: number };
@@ -64,6 +84,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     <section class="reading">
       <header>
         <h1>읽기 고치기</h1><span class="title">${esc(text.title)}</span>
+        <button type="button" class="raw-edit-btn">원문 수정</button>
         <a href="#/">← 목록</a>
         <a class="practice-link" href="${practiceHref(id)}">연습하기</a>
       </header>
@@ -71,8 +92,27 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
         <span class="seg auto">자동</span> <span class="seg file">본문 루비·읽기 파일</span>
         <span class="seg user">고친 읽기</span> <span class="seg unread">읽기 없음</span>
         <span class="seg vocab-mark">단어장 단어</span> <span class="seg vocab-mark vocab-due">복습할 단어</span>
-        · 클릭: 선택, Shift+클릭: 범위 넓히기(합쳐서 한 읽기), Enter: 저장, Esc: 취소
+        · 클릭: 선택(한자는 사전도 열림), Shift+클릭: 범위 넓히기(합쳐서 한 읽기), Enter: 저장, Esc: 취소
       </small></p>
+      <div class="raw-editor" hidden>
+        <div class="raw-bar">
+          <button type="button" class="raw-save primary">저장</button>
+          <button type="button" class="raw-cancel">취소</button>
+          <button type="button" class="raw-convert" hidden></button>
+          <small class="raw-hint">루비 표기: 漢字＜かんじ＞ · ｜기준＜읽기＞ (Ctrl+S 저장)</small>
+          <span class="raw-msg" role="status"></span>
+        </div>
+        <div class="raw-cols">
+          <div class="raw-col">
+            <h3>원문</h3>
+            <textarea class="raw-ta" aria-label="원문 수정" lang="ja" spellcheck="false"></textarea>
+          </div>
+          <div class="raw-col">
+            <h3>앱에서 보일 모양</h3>
+            <div class="raw-olines"></div>
+          </div>
+        </div>
+      </div>
       <div class="rlines"></div>
       <div class="edit-panel" hidden>
         <span class="sel-surface"></span>
@@ -93,7 +133,16 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
       </div>
     </section>`;
   const $ = <T extends Element>(q: string) => root.querySelector<T>(q)!;
+  const legendEl = $<HTMLElement>(".legend");
   const linesEl = $<HTMLDivElement>(".rlines");
+  const rawEditBtn = $<HTMLButtonElement>(".raw-edit-btn");
+  const rawEditor = $<HTMLDivElement>(".raw-editor");
+  const rawTa = $<HTMLTextAreaElement>(".raw-ta");
+  const rawOlines = $<HTMLDivElement>(".raw-olines");
+  const rawSaveBtn = $<HTMLButtonElement>(".raw-save");
+  const rawCancelBtn = $<HTMLButtonElement>(".raw-cancel");
+  const rawConvertBtn = $<HTMLButtonElement>(".raw-convert");
+  const rawMsg = $<HTMLElement>(".raw-msg");
   const panel = $<HTMLDivElement>(".edit-panel");
   const input = $<HTMLInputElement>(".reading-input");
   const msg = $<HTMLElement>(".msg");
@@ -153,29 +202,35 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   dict.el.addEventListener(DICT_ADD_VOCAB, onAddVocab);
 
   /** 고른 범위의 단어로 사전을 연다. 한 Segment면 단어 색인의 기본형·읽기로, 넓힌 범위면 그 글자열 그대로 찾는다(06 §4.4) */
-  async function openDict() {
+  let dictSeq = 0;
+  async function openDict(opts?: { focus?: boolean }) {
     if (!sel) return;
+    const my = ++dictSeq;
+    const curSel = sel;
     const segs = selectedSegs();
     const surface = segs.map((s) => s.surface).join("");
-    const lineSegs = text.lines[sel.line]!.segments;
-    const offset = lineSegs.slice(0, sel.from).reduce((n, s) => n + [...s.surface].length, 0);
+    const lineSegs = text.lines[curSel.line]!.segments;
+    const offset = lineSegs.slice(0, curSel.from).reduce((n, s) => n + [...s.surface].length, 0);
     const lineStr = lineSegs.map((s) => s.surface).join("");
-    const context = { textId: id, line: sel.line, text: lineStr };
+    const context = { textId: id, line: curSel.line, text: lineStr };
     if (segs.length === 1) {
       try {
         const at = await sendJson<{ word: { basic: string; reading: string; start: number; end: number } | null }>(
-          `/api/words/at?id=${encodeURIComponent(id)}&line=${sel.line}&offset=${offset}`,
+          `/api/words/at?id=${encodeURIComponent(id)}&line=${curSel.line}&offset=${offset}`,
           "GET",
         );
+        if (my !== dictSeq || !sel) return;
         if (at.word) {
-          dict.open(at.word.basic, context, at.word.reading);
+          dict.open(at.word.basic, context, at.word.reading, opts);
           return;
         }
       } catch {
+        if (my !== dictSeq || !sel) return;
         // 색인을 못 쓰면 글자열로 찾는다
       }
     }
-    dict.open(surface, context);
+    if (my !== dictSeq || !sel) return;
+    dict.open(surface, context, null, opts);
   }
 
   /** 방금 저장한 범위와 읽기. 같은 단어 묻기에 쓴다. */
@@ -264,6 +319,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     msg.textContent = "";
     hideBulk();
     markSelection();
+    if (selectedSegs().some((s) => isKanjiSurface(s.surface))) void openDict({ focus: false });
   });
 
   async function send(reading: string | null) {
@@ -328,6 +384,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   $(".reset").addEventListener("click", () => void send(null));
   $(".cancel").addEventListener("click", () => {
     sel = null;
+    ++dictSeq;
     markSelection();
   });
   $(".dict-open").addEventListener("click", () => void openDict());
@@ -345,6 +402,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     } else if (e.key === "Escape") {
       e.preventDefault();
       sel = null;
+      ++dictSeq;
       hideBulk();
       markSelection();
     }
@@ -360,6 +418,81 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
     void openDict();
   };
   document.addEventListener("keydown", onKey);
+
+  /** 원문 수정(가져오기 미리보기와 같은 2단 편집·실시간 루비 미리보기) */
+  let rawSha1 = text.sha1;
+  function syncRawPreview() {
+    rawOlines.innerHTML = previewHtml(rawTa.value);
+    const pts = findParenReadings(rawTa.value).length;
+    rawConvertBtn.hidden = pts === 0;
+    if (pts > 0) rawConvertBtn.textContent = `괄호 읽기 → ＜＞ (${pts}곳)`;
+  }
+  function closeRawEditor() {
+    rawEditor.hidden = true;
+    legendEl.hidden = false;
+    linesEl.hidden = false;
+    rawEditBtn.hidden = false;
+    rawEditBtn.disabled = false;
+    rawMsg.textContent = "";
+    rawMsg.className = "raw-msg";
+  }
+  async function openRawEditor() {
+    rawEditBtn.disabled = true;
+    sel = null;
+    ++dictSeq;
+    hideBulk();
+    markSelection();
+    try {
+      const r = await api.textRaw(id);
+      rawSha1 = r.sha1;
+      rawTa.value = r.raw;
+      rawSaveBtn.disabled = false;
+      rawMsg.textContent = "";
+      rawMsg.className = "raw-msg";
+      syncRawPreview();
+      legendEl.hidden = true;
+      linesEl.hidden = true;
+      rawEditBtn.hidden = true;
+      rawEditor.hidden = false;
+      rawTa.focus();
+    } catch (err) {
+      rawEditBtn.disabled = false;
+      toast(`원문을 불러오지 못했습니다: ${(err as Error).message}`, true);
+    }
+  }
+  async function saveRawEditor() {
+    rawSaveBtn.disabled = true;
+    rawMsg.textContent = "";
+    rawMsg.className = "raw-msg";
+    try {
+      const out = await api.putTextRaw(id, { sha1: rawSha1, raw: rawTa.value });
+      text = { id: out.id, title: out.title, sha1: out.sha1, lines: out.lines };
+      $<HTMLElement>("header .title").textContent = text.title;
+      closeRawEditor();
+      renderLines();
+      void loadMarks();
+      toast("원문을 저장했습니다");
+    } catch (err) {
+      rawSaveBtn.disabled = false;
+      rawMsg.textContent = (err as Error).message;
+      rawMsg.className = "raw-msg error";
+    }
+  }
+  rawEditBtn.addEventListener("click", () => void openRawEditor());
+  rawCancelBtn.addEventListener("click", closeRawEditor);
+  rawSaveBtn.addEventListener("click", () => void saveRawEditor());
+  rawConvertBtn.addEventListener("click", () => {
+    rawTa.value = convertParenReadings(rawTa.value);
+    syncRawPreview();
+    rawTa.focus();
+  });
+  rawTa.addEventListener("input", syncRawPreview);
+  rawTa.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      void saveRawEditor();
+    }
+  });
 
   renderLines();
   void loadMarks();

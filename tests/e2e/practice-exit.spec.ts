@@ -16,6 +16,18 @@ test("시작 전: '← 서재'를 누르면 서재로 돌아간다", async ({ pa
   await expect(page.getByRole("link", { name: /今日の天気/ }).first()).toBeVisible();
 });
 
+test("IME 모드에서 '← 서재'로 돌아갈 때 검색창이 비어 있고 자동완성이 꺼져 있다", async ({ page }) => {
+  await page.goto(`/#/practice/${encodeURIComponent("天気.txt")}?mode=free&input=ime`);
+  await expect(page.getByTestId("status")).toBeVisible();
+  await expect(page.locator(".line.current .ime-input")).toBeFocused();
+  await page.locator(".status .exit-btn").click();
+  await expect(page).toHaveURL(/#\/$/);
+  const search = page.locator(".lib-search");
+  await expect(search).toBeVisible();
+  await expect(search).toHaveValue("");
+  await expect(search).toHaveAttribute("autocomplete", "off");
+});
+
 test("치는 중: '■ 그만두기'는 기록을 저장하고 결과를 보이며, 결과의 버튼으로 다시·서재로 간다", async ({ page }) => {
   await open(page);
   await page.keyboard.type("kyouha");

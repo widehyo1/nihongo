@@ -1,8 +1,11 @@
 /** HTTP API (docs/03 §6). 개발 시에는 Vite 미들웨어로, 운영 시에는 main.ts가 띄운다. */
 import { Hono } from "hono";
+import { normalizeNewlines } from "../core/lyrics.ts";
+import { parseDocument } from "../core/text.ts";
 import { type Config, ConfigError, configPath, resolvedPaths, saveConfig, validatePatch } from "./config.ts";
 import { FolderConflictError, relinkTexts } from "./folders.ts";
-import { NotFoundError, PathError, readText, scanTexts } from "./library.ts";
+import { NotFoundError, PathError, readText, readTextRaw, scanTexts, writeTextRaw } from "./library.ts";
+import { readMeta, writeMeta } from "./meta.ts";
 import { type ReadingProvider, kuromojiProvider } from "./reading.ts";
 import { ValidationError, appendResult, readSummaries, validateResult } from "./store.ts";
 // 읽기 캐시 열쇠(readingKey, 사용자 읽기 사전 해시 포함)와 읽기 채운 줄(linesWithReading)은 readingEdits.ts에 있다.
@@ -115,6 +118,41 @@ export function createApp(
     await readText(paths.textsDir, r.text); // 존재하는 글인지 확인(경로 검사 포함)
     await appendResult(paths.dataDir, r);
     return c.json({ ok: true }, 201);
+  });
+
+  // 원문 읽기·저장(앱 내 본문·후리가나 수정). 글 id는 하위 폴더를 포함할 수 있어 ?id= 로 받는다.
+  const MAX_RAW_TEXT = 512 * 1024;
+  app.get("/api/text-raw", async (c) => {
+    const id = c.req.query("id");
+    if (!id) throw new ValidationError("id가 없습니다");
+    return c.json(await readTextRaw(paths.textsDir, id));
+  });
+
+  app.put("/api/text-raw", async (c) => {
+    const id = c.req.query("id");
+    if (!id) throw new ValidationError("id가 없습니다");
+    let body: Record<string, unknown>;
+    try {
+      body = (await c.req.json()) as Record<string, unknown>;
+    } catch {
+      throw new ValidationError("JSON이 아닙니다");
+    }
+    if (typeof body.raw !== "string") throw new ValidationError("본문이 문자열이 아닙니다");
+    if (body.raw.length > MAX_RAW_TEXT) throw new ValidationError("글이 너무 깁니다");
+    const norm = normalizeNewlines(body.raw);
+    if (norm.trim() === "" || parseDocument(norm, "").lines.length === 0) {
+      throw new ValidationError("본문에 내용이 없습니다");
+    }
+    const prev = await readText(paths.textsDir, id);
+    if (body.sha1 !== prev.sha1) throw new ConflictError("글이 바뀌었습니다. 다시 열어 주세요");
+    const { raw } = await writeTextRaw(paths.textsDir, id, norm);
+    const next = await readText(paths.textsDir, id);
+    if (next.sha1 !== prev.sha1) {
+      const oldMeta = await readMeta(paths.dataDir, prev.sha1);
+      if (oldMeta) await writeMeta(paths.dataDir, { ...oldMeta, sha1: next.sha1, textId: id, title: next.doc.title });
+    }
+    const { lines } = await linesForClient(next, paths.dataDir, getProvider);
+    return c.json({ id, title: next.doc.title, sha1: next.sha1, lines, raw });
   });
 
   // 읽기 편집: { sha1, line, start, end, reading } — reading이 null이면 원래대로.

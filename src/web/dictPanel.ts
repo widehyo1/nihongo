@@ -18,10 +18,12 @@ export type DictContext = { textId: string; line: number; text?: string };
 /** meaning: 사용자가 고른 뜻 한 줄(없으면 서버가 사전 첫 뜻) */
 export type DictAddVocabDetail = { key: string; word: string; reading: string; context: DictContext | null; meaning?: string };
 
+export type DictOpenOptions = { focus?: boolean };
+
 export type DictPanel = {
   el: HTMLElement;
   /** 단어를 찾아 패널을 연다. reading은 kuromoji 읽기(있으면 뜻을 그 읽기로 거른다) */
-  open(word: string, context?: DictContext, reading?: string | null): void;
+  open(word: string, context?: DictContext, reading?: string | null, opts?: DictOpenOptions): void;
   close(): void;
   isOpen(): boolean;
 };
@@ -289,13 +291,14 @@ export function createDictPanel(onClose: () => void = () => {}): DictPanel {
 
   return {
     el,
-    open(word, ctx, reading) {
+    open(word, ctx, reading, opts) {
       context = ctx ?? null;
       history.length = 0;
       el.hidden = false;
+      const shouldFocus = opts?.focus !== false;
       if (word) {
         go({ word, reading: reading ?? null });
-        el.focus({ preventScroll: true });
+        if (shouldFocus) el.focus({ preventScroll: true });
       } else {
         // 빈 사전: 검색 칸만 (옆 패널의 사전 탭을 처음 열 때)
         seq++;
@@ -303,7 +306,7 @@ export function createDictPanel(onClose: () => void = () => {}): DictPanel {
         back.disabled = true;
         qInput.value = "";
         body.innerHTML = `<p><small>단어를 입력하거나, 글에서 단어를 누르세요</small></p>`;
-        qInput.focus({ preventScroll: true });
+        if (shouldFocus) qInput.focus({ preventScroll: true });
       }
     },
     close,

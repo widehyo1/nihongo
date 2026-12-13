@@ -128,14 +128,18 @@ export async function showPractice(
   let renderedPage = -1;
   let result: ResultView | null = null;
 
+  function setText(el: HTMLElement, next: string) {
+    if (el.textContent !== next) el.textContent = next;
+  }
+
   function renderStatus(now: number) {
     const snap = snapshot(session, now);
     $<HTMLMeterElement>(".acc").value = snap.accuracy;
-    $<HTMLElement>(".acc-v").textContent = `${Math.round(snap.accuracy)}%`;
+    setText($<HTMLElement>(".acc-v"), `${Math.round(snap.accuracy)}%`);
     $<HTMLMeterElement>(".kpm").value = snap.kpm;
-    $<HTMLElement>(".kpm-v").textContent = `${Math.round(snap.kpm)}타/분`;
-    $<HTMLElement>(".page").textContent = `${snap.page}쪽 / 총 ${snap.totalPages}쪽`;
-    $<HTMLElement>(".timer").textContent = fmtTime(snap.remainingMs ?? snap.elapsedMs);
+    setText($<HTMLElement>(".kpm-v"), `${Math.round(snap.kpm)}타/분`);
+    setText($<HTMLElement>(".page"), `${snap.page}쪽 / 총 ${snap.totalPages}쪽`);
+    setText($<HTMLElement>(".timer"), fmtTime(snap.remainingMs ?? snap.elapsedMs));
     status.dataset.accuracy = snap.accuracy.toFixed(2);
     status.dataset.kpm = snap.kpm.toFixed(1);
     status.dataset.page = `${snap.page}/${snap.totalPages}`;
@@ -331,7 +335,9 @@ export async function showPractice(
   }
   const exitBtn = $<HTMLButtonElement>(".exit-btn");
   exitBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
     (e.currentTarget as HTMLButtonElement).blur();
+    if (ime) imeInput.blur();
     leave();
   });
   overlay.addEventListener("click", (e) => {
@@ -418,8 +424,9 @@ export async function showPractice(
   imeInput.addEventListener("input", (e) => {
     if (!(e as InputEvent).isComposing && !composing) commitImeValue();
   });
-  const refocus = () => {
-    if (ime && session.finishedAt === null) imeInput.focus();
+  const refocus = (e: MouseEvent) => {
+    if (e.target instanceof Element && e.target.closest("button, a, input, textarea, select")) return;
+    if (ime && session.finishedAt === null && imeInput.isConnected) imeInput.focus();
   };
   root.addEventListener("click", refocus);
 
@@ -464,6 +471,11 @@ export async function showPractice(
   return () => {
     clearInterval(timer);
     window.removeEventListener("keydown", onKey);
+    root.removeEventListener("click", refocus);
+    if (ime) {
+      imeInput.blur();
+      imeInput.value = "";
+    }
     side.el.remove();
   };
 }
