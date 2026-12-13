@@ -9,6 +9,7 @@
  *
  *   GET  /api/dict/install                        → InstallState (앱 안 사전 내려받기의 진행)
  *   POST /api/dict/install                        → 내려받기 시작(이미 돌고 있으면 그대로). 202 InstallState
+ *   POST /api/dict/kanji/import                   → 상용한자 zip/xlsx 업로드(multipart "file"). { ok, count, meta }
  *
  * 사전 파일이 없으면 503 { error, hint, needImport: true } — 화면은 [사전 내려받기] 버튼을 보인다(05 §2.4).
  * 숙련도(mastery)는 T16 카드에서 구한다. 그 글자가 든 카드가 없으면 null(화면은 회색).
@@ -17,7 +18,7 @@ import type { Context } from "hono";
 import type { Card } from "../../core/srs.ts";
 import { parseKey } from "../../core/srs.ts";
 import { getCards } from "../cards.ts";
-import { type Dict, IMPORT_HINT, type KanjiRow, SOURCES, createInstaller, openDict, toHiragana } from "../dict/index.ts";
+import { type Dict, IMPORT_HINT, type KanjiRow, SOURCES, createInstaller, importKanjiBytes, openDict, toHiragana } from "../dict/index.ts";
 import { NotFoundError, readText, scanTexts } from "../library.ts";
 import { ValidationError } from "../store.ts";
 import { type WordPlace, analyzeText, lineText, wordKey, wordsWhere } from "../wordIndex.ts";
@@ -126,6 +127,29 @@ export const register: Register = (app, ctx) => {
     // 끝나기를 기다리지 않는다. 화면이 GET으로 진행을 묻는다
     void installer.start(ctx.paths().dataDir);
     return c.json(installer.status(), 202);
+  });
+
+  app.post("/api/dict/kanji/import", async (c) => {
+    if (installer.status().state === "running") {
+      return c.json({ error: "사전을 내려받는 중입니다. 끝난 뒤 다시 시도하세요" }, 409);
+    }
+    let form: FormData;
+    try {
+      form = await c.req.formData();
+    } catch {
+      throw new ValidationError("파일을 보낼 수 없습니다");
+    }
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new ValidationError("상용한자 zip 또는 xlsx 파일을 선택하세요");
+    if (file.size > 20 * 1024 * 1024) throw new ValidationError("파일이 너무 큽니다 (20MB 이하)");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let meta;
+    try {
+      meta = importKanjiBytes(ctx.paths().dataDir, bytes, file.name);
+    } catch (e) {
+      throw new ValidationError(e instanceof Error ? e.message : "상용한자 파일을 읽지 못했습니다");
+    }
+    return c.json({ ok: true, count: meta.count, meta });
   });
 
   app.get("/api/dict/word", async (c) => {

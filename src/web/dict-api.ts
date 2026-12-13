@@ -77,6 +77,11 @@ export const dictApi = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ texts }),
     }),
+  importKanji: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return call<{ ok: true; count: number }>("/api/dict/kanji/import", { method: "POST", body: form });
+  },
 };
 
 /** 한검 급수 표시: 2.5 → "준2급" */

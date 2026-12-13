@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -130,5 +130,59 @@ describe("POST /api/dict/split", () => {
     expect(b.tokens[0]!.some((t) => t.surface === "。")).toBe(false);
     const bad = await app.request("/api/dict/split", { method: "POST", body: JSON.stringify({ texts: [1] }) });
     expect(bad.status).toBe(400);
+  });
+});
+
+describe("POST /api/dict/kanji/import", () => {
+  it("zip 파일 업로드로 상용한자 표를 넣고 바로 조회된다", async () => {
+    const freshData = join(dir, "kanji-upload-fresh");
+    const freshApp = createApp({ ...DEFAULT_CONFIG, textsDir, dataDir: freshData });
+    const bytes = await readFile(f("kanji.zip"));
+    const form = new FormData();
+    form.append("file", new File([bytes], "kanji.zip", { type: "application/zip" }));
+    const res = await freshApp.request("/api/dict/kanji/import", { method: "POST", body: form });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; count: number; meta: { file: string } };
+    expect(body).toMatchObject({ ok: true, count: 8, meta: { file: "kanji.zip" } });
+
+    const listRes = await freshApp.request("/api/kanji");
+    expect(listRes.status).toBe(200);
+    const list = (await listRes.json()) as { kanji: unknown[] };
+    expect(list.kanji).toHaveLength(8);
+  });
+
+  it("기존 사전 항목은 유지한 채 상용한자만 추가한다", async () => {
+    const partialData = join(dir, "kanji-upload-partial");
+    await importDict(partialData, { ja: f("jawiki.jsonl") });
+    const partialApp = createApp({ ...DEFAULT_CONFIG, textsDir, dataDir: partialData });
+    const before = (await (await partialApp.request("/api/dict/status")).json()) as { kanji: number; counts: Record<string, number> };
+    expect(before.kanji).toBe(0);
+    expect(before.counts.jawiki).toBeGreaterThan(0);
+
+    const bytes = await readFile(f("kanji.zip"));
+    const form = new FormData();
+    form.append("file", new File([bytes], "일본상용한자.zip"));
+    const res = await partialApp.request("/api/dict/kanji/import", { method: "POST", body: form });
+    expect(res.status).toBe(200);
+
+    const after = (await (await partialApp.request("/api/dict/status")).json()) as { kanji: number; counts: Record<string, number> };
+    expect(after.kanji).toBe(8);
+    expect(after.counts.jawiki).toBe(before.counts.jawiki);
+  });
+
+  it("zip/xlsx가 아니거나 파일이 없으면 400, 빈 DB도 만들지 않는다", async () => {
+    const badData = join(dir, "kanji-upload-bad");
+    const badApp = createApp({ ...DEFAULT_CONFIG, textsDir, dataDir: badData });
+
+    const emptyForm = new FormData();
+    expect((await badApp.request("/api/dict/kanji/import", { method: "POST", body: emptyForm })).status).toBe(400);
+
+    const badForm = new FormData();
+    badForm.append("file", new File(["not a zip"], "wrong.txt"));
+    const res = await badApp.request("/api/dict/kanji/import", { method: "POST", body: badForm });
+    expect(res.status).toBe(400);
+    const err = (await res.json()) as { error: string };
+    expect(err.error).toContain("zip/xlsx");
+    expect(((await (await badApp.request("/api/dict/status")).json()) as { ready: boolean }).ready).toBe(false);
   });
 });

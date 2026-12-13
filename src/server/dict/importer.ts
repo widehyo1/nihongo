@@ -79,3 +79,25 @@ export async function importDict(
   closeDicts();
   return out;
 }
+
+/** 업로드된 zip/xlsx 바이트로 kanji 표만 바꾼다. DB를 열기 전에 형식을 먼저 검사한다. */
+export function importKanjiBytes(dataDir: string, bytes: Uint8Array, fileName: string): ImportMeta {
+  const rows = readKanjiRows(bytes);
+  if (rows.length === 0) throw new Error("상용한자 시트에 글자가 없습니다");
+  const db = openDictWritable(dictPath(dataDir));
+  try {
+    const count = replaceKanji(db, rows);
+    const meta: ImportMeta = {
+      file: basename(fileName) || "kanji.zip",
+      sha1: createHash("sha1").update(bytes).digest("hex"),
+      importedAt: new Date().toISOString(),
+      count,
+    };
+    setMeta(db, "kanji", meta);
+    db.exec("ANALYZE");
+    return meta;
+  } finally {
+    db.close();
+    closeDicts();
+  }
+}

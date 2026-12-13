@@ -1,6 +1,6 @@
 /** 설정 화면 (docs/03 §4, M7). dataDir과 port는 서버를 다시 띄워야 하므로 보여 주기만 한다. */
 import { type ConfigPatch, api } from "./api.ts";
-import { DICT_INSTALL_SLOT, mountDictInstall } from "./dictInstall.ts";
+import { DICT_INSTALL_SLOT, KANJI_IMPORT_SLOT, mountDictInstall, mountKanjiImport } from "./dictInstall.ts";
 import { dictApi } from "./dict-api.ts";
 import { esc } from "./dom.ts";
 
@@ -35,25 +35,33 @@ export async function showSettings(root: HTMLElement): Promise<() => void> {
         <h2>사전</h2>
         <p class="dict-state"><small>확인하는 중…</small></p>
         ${DICT_INSTALL_SLOT}
+        ${KANJI_IMPORT_SLOT}
       </section>
     </section>`;
   // 사전: 있으면 항목 수, 없으면 내려받기 버튼. 받고 나면 상태를 다시 읽는다
   const dictState = root.querySelector<HTMLElement>(".dict-state")!;
   let stopInstall = () => {};
+  let stopKanji = () => {};
   const showDict = async () => {
     stopInstall();
+    stopKanji();
     let ready = false;
+    let kanjiCount = 0;
     try {
       const st = await dictApi.status();
       ready = st.ready;
+      kanjiCount = st.kanji ?? 0;
       const n = st.counts ?? {};
       dictState.innerHTML = st.ready
-        ? `설치되어 있습니다 <small>일일 ${n.jawiki ?? 0} · 일한 ${n.kowiki ?? 0} · 일영 ${n.jmdict ?? 0} · 상용한자 ${st.kanji ?? 0}</small>`
+        ? `설치되어 있습니다 <small>일일 ${n.jawiki ?? 0} · 일한 ${n.kowiki ?? 0} · 일영 ${n.jmdict ?? 0} · 상용한자 ${kanjiCount}</small>`
         : "사전이 없습니다. 단어 뜻 보기, 단어장, 학습에 필요합니다.";
     } catch (e) {
       dictState.innerHTML = `<span class="error">${esc((e as Error).message)}</span>`;
     }
     stopInstall = mountDictInstall(root, () => void showDict(), { label: ready ? "사전 다시 받기" : "사전 내려받기" });
+    stopKanji = mountKanjiImport(root, () => void showDict(), {
+      label: kanjiCount > 0 ? "상용한자 파일 다시 가져오기…" : "상용한자 파일 선택…",
+    });
   };
   void showDict();
   const form = root.querySelector("form")!;
@@ -86,5 +94,8 @@ export async function showSettings(root: HTMLElement): Promise<() => void> {
       msg.className = "msg error";
     }
   });
-  return () => stopInstall();
+  return () => {
+    stopInstall();
+    stopKanji();
+  };
 }

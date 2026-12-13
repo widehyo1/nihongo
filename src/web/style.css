@@ -155,9 +155,12 @@ small { color: var(--muted); }
 .result-actions button:hover { background: var(--current); }
 .result-actions kbd { font: 0.75em ui-monospace, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; color: var(--muted); margin-left: 2px; }
 
-/* 사전 내려받기 (dictInstall.ts) */
+/* 사전 내려받기·상용한자 파일 선택 (dictInstall.ts) */
 .dict-install { margin: 10px 0; display: grid; gap: 6px; justify-items: start; }
 .dict-install-btn { border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 6px; padding: 8px 16px; cursor: pointer; font: inherit; font-weight: 600; }
+.kanji-import-btn { border: 1px solid var(--accent); background: var(--panel); color: var(--accent); border-radius: 6px; padding: 8px 16px; cursor: pointer; font: inherit; font-weight: 600; }
+.kanji-import-btn:hover:not(:disabled) { background: var(--current); }
+.kanji-import-btn:disabled { opacity: 0.6; cursor: default; }
 .dict-install progress { width: min(100%, 360px); height: 10px; }
 .dict-install small { color: var(--muted); }
 .dict-install-step { margin: 0; }
