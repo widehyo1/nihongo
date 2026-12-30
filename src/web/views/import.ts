@@ -7,10 +7,10 @@
  */
 import "./import.css";
 import { type ParenReading, normalizeNewlines, prepareLyrics } from "../../core/lyrics.ts";
-import { parseLine } from "../../core/text.ts";
 import { api } from "../api.ts";
 import { esc, practiceHref, readingHref } from "../dom.ts";
 import { type FolderNode, libraryApi } from "../library-api.ts";
+import { createPreviewRenderer, localPreviewLines, renderPreviewLines } from "../preview.ts";
 import { ApiError, type ImportSource, type PreviewData, type SongOut, importApi } from "./import-api.ts";
 
 type Tab = "vocadb" | "fandom" | "paste";
@@ -54,13 +54,6 @@ function flatten(n: FolderNode, out: string[] = []): string[] {
   if (n.path !== "") out.push(n.path);
   for (const c of n.children) flatten(c, out);
   return out;
-}
-
-/** 한 줄을 루비 모양으로 (parseLine으로 앱과 같은 규칙) */
-function rubyHtml(line: string): string {
-  return parseLine(line)
-    .map((s) => (s.ruby ? `<ruby>${esc(s.surface)}<rt>${esc(s.reading)}</rt></ruby>` : esc(s.surface)))
-    .join("");
 }
 
 /** 원문 한 줄: 변환 지점에 표시 */
@@ -110,6 +103,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
   const msgEl = root.querySelector<HTMLElement>(".imp-msg")!;
   const resultsEl = root.querySelector<HTMLElement>(".imp-results")!;
   const previewEl = root.querySelector<HTMLElement>(".imp-preview")!;
+  const outPreview = createPreviewRenderer(() => previewEl.querySelector<HTMLElement>(".olines"));
 
   function say(html: string, bad = false) {
     msgEl.hidden = html === "";
@@ -428,18 +422,6 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
       .join("");
   }
 
-  function renderOut(text: string): string {
-    return text
-      .replace(/\n$/, "")
-      .split("\n")
-      .map((l) => {
-        const m = /^#\s+(.+)$/.exec(l.trim());
-        if (m) return `<div class="ol title">${esc(m[1]!)}</div>`;
-        return `<div class="ol">${l.trim() === "" ? "&nbsp;" : rubyHtml(l)}</div>`;
-      })
-      .join("");
-  }
-
   function idOf(d: Draft) {
     const name = d.name.trim() ? (d.name.trim().endsWith(".txt") ? d.name.trim() : `${d.name.trim()}.txt`) : defaultName(d.title);
     const folder = d.folder.split("/").map((s) => s.trim()).filter(Boolean).join("/");
@@ -449,6 +431,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
   function renderPreview() {
     const d = draft;
     if (!d) {
+      outPreview.cancel();
       previewEl.hidden = true;
       previewEl.innerHTML = "";
       return;
@@ -470,10 +453,11 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
         <button type="button" data-edit-raw>원문 고치기</button>
       </div>
       <div class="pv-cols">
+        <div class="pv-out" aria-label="앱에서 보일 모양"><h3>앱에서 보일 모양 <small class="pv-legend"><span class="seg auto">자동</span> <span class="seg file">본문 루비</span> <span class="seg unread">읽기 없음</span></small></h3><div class="olines">${renderPreviewLines(localPreviewLines(text))}</div></div>
         <div class="pv-raw" aria-label="원문"><h3>원문</h3><div class="rlines">${renderRaw(d)}</div></div>
-        <div class="pv-out" aria-label="앱에서 보일 모양"><h3>앱에서 보일 모양</h3><div class="olines">${renderOut(text)}</div></div>
       </div>
       ${renderSave(d)}`;
+    outPreview.update(text, { immediate: true });
   }
 
   function renderSave(d: Draft): string {
@@ -503,9 +487,8 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
   }
   function refreshOut() {
     const d = draft;
-    const o = previewEl.querySelector(".olines");
-    if (!d || !o) return;
-    o.innerHTML = renderOut(computed(d).text);
+    if (!d) return;
+    outPreview.update(computed(d).text);
   }
 
   async function save() {
@@ -730,5 +713,6 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
 
   return () => {
     disposed = true;
+    outPreview.cancel();
   };
 }

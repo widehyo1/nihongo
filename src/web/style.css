@@ -122,10 +122,11 @@ small { color: var(--muted); }
 .seg.auto rt { color: #2f6db5; }
 .seg.user rt { color: var(--accent); font-weight: 700; }
 .seg.unread { text-decoration: underline dashed var(--bad); }
-.legend .seg { padding: 0 4px; }
-.legend .seg.auto { color: #2f6db5; }
+.legend .seg, .pv-legend .seg { padding: 0 4px; }
+.legend .seg.auto, .pv-legend .seg.auto { color: #2f6db5; }
 .legend .seg.user { color: var(--accent); }
-.legend .seg.unread { color: var(--bad); }
+.legend .seg.unread, .pv-legend .seg.unread { color: var(--bad); }
+.pv-legend { font-weight: 400; margin-left: 8px; font-size: 0.85em; }
 .reading .seg.selected { background: #fde68a; }
 .edit-panel { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 12px 24px; background: var(--panel); border-top: 2px solid var(--accent); }
 .edit-panel .sel-surface { font-size: 1.4em; font-weight: 700; }

@@ -1,13 +1,14 @@
 /** HTTP API (docs/03 §6). 개발 시에는 Vite 미들웨어로, 운영 시에는 main.ts가 띄운다. */
 import { Hono } from "hono";
 import { normalizeNewlines } from "../core/lyrics.ts";
-import { parseDocument } from "../core/text.ts";
+import { parseDocument, parseLine } from "../core/text.ts";
 import { type Config, ConfigError, configPath, resolvedPaths, saveConfig, validatePatch } from "./config.ts";
 import { FolderConflictError, relinkTexts } from "./folders.ts";
 import { NotFoundError, PathError, readText, readTextRaw, scanTexts, writeTextRaw } from "./library.ts";
 import { readMeta, writeMeta } from "./meta.ts";
-import { type ReadingProvider, kuromojiProvider } from "./reading.ts";
+import { type ReadingProvider, fillLine, kuromojiProvider } from "./reading.ts";
 import { ValidationError, appendResult, readSummaries, validateResult } from "./store.ts";
+import { loadUserDict } from "./userReadings.ts";
 // 읽기 캐시 열쇠(readingKey, 사용자 읽기 사전 해시 포함)와 읽기 채운 줄(linesWithReading)은 readingEdits.ts에 있다.
 import { linesForClient, saveEdits, upsertEdit, validateReading } from "./readingEdits.ts";
 import type { FetchLike } from "./dict/index.ts";
@@ -122,6 +123,28 @@ export function createApp(
 
   // 원문 읽기·저장(앱 내 본문·후리가나 수정). 글 id는 하위 폴더를 포함할 수 있어 ?id= 로 받는다.
   const MAX_RAW_TEXT = 512 * 1024;
+  app.post("/api/preview-readings", async (c) => {
+    let body: Record<string, unknown>;
+    try {
+      body = (await c.req.json()) as Record<string, unknown>;
+    } catch {
+      throw new ValidationError("JSON이 아닙니다");
+    }
+    if (typeof body.text !== "string") throw new ValidationError("본문이 문자열이 아닙니다");
+    if (body.text.length > MAX_RAW_TEXT) throw new ValidationError("글이 너무 깁니다");
+    const provider = await getProvider();
+    const userDict = await loadUserDict(paths.dataDir);
+    const rawLines = normalizeNewlines(body.text).replace(/\n$/, "").split("\n");
+    const lines = rawLines.map((l) => {
+      const t = l.trim();
+      if (t === "") return { kind: "blank" as const };
+      const m = /^#\s+(.+)$/.exec(t);
+      if (m) return { kind: "title" as const, title: m[1]! };
+      return { kind: "line" as const, segments: fillLine(parseLine(l), { provider, userDict }) };
+    });
+    return c.json({ lines });
+  });
+
   app.get("/api/text-raw", async (c) => {
     const id = c.req.query("id");
     if (!id) throw new ValidationError("id가 없습니다");

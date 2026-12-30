@@ -60,3 +60,59 @@ describe("PUT /api/config", () => {
     expect(JSON.parse(await readFile(path, "utf8"))).toEqual(DEFAULT_CONFIG);
   });
 });
+
+describe("POST /api/preview-readings", () => {
+  it("본문 루비는 유지하고 나머지 한자에 자동 요미가나를 채워 돌려준다", async () => {
+    dir = await mkdtemp(join(tmpdir(), "nihongo-"));
+    const app = createApp(
+      { ...DEFAULT_CONFIG, textsDir: join(dir, "texts"), dataDir: join(dir, "data") },
+      async () => ({
+        name: "fake",
+        tokenize: (text) => {
+          if (text === "きょうは天気") {
+            return [
+              { surface: "きょう", reading: "キョウ" },
+              { surface: "は", reading: "ハ" },
+              { surface: "天気", reading: "テンキ" },
+            ];
+          }
+          return [{ surface: text }];
+        },
+      }),
+    );
+    const res = await app.request("/api/preview-readings", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: "# 題名\n\n今日＜きょう＞は天気\n" }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      lines: (
+        | { kind: "blank" }
+        | { kind: "title"; title: string }
+        | { kind: "line"; segments: { surface: string; reading: string; ruby: boolean; auto?: boolean }[] }
+      )[];
+    };
+    expect(body.lines).toHaveLength(3);
+    expect(body.lines[0]).toEqual({ kind: "title", title: "題名" });
+    expect(body.lines[1]).toEqual({ kind: "blank" });
+    expect(body.lines[2]).toEqual({
+      kind: "line",
+      segments: [
+        { surface: "今日", reading: "きょう", ruby: true },
+        { surface: "は", reading: "は", ruby: false },
+        { surface: "天気", reading: "てんき", ruby: true, auto: true },
+      ],
+    });
+  });
+
+  it("text가 문자열이 아니면 400", async () => {
+    const app = createApp(DEFAULT_CONFIG);
+    const res = await app.request("/api/preview-readings", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: 123 }),
+    });
+    expect(res.status).toBe(400);
+  });
+});

@@ -1,5 +1,5 @@
 /** 서버 API 호출 (docs/03 §6). */
-import type { Line } from "../core/text.ts";
+import type { Line, Segment } from "../core/text.ts";
 
 export type ClientConfig = {
   inputMode: "romaji" | "ime";
@@ -54,6 +54,10 @@ export type ResultRecord = {
 };
 export type TextBody = { id: string; title: string; sha1: string; lines: Line[] };
 export type TextRaw = { id: string; title: string; sha1: string; raw: string };
+export type PreviewLine =
+  | { kind: "blank" }
+  | { kind: "title"; title: string }
+  | { kind: "line"; segments: Segment[] };
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -67,6 +71,16 @@ export const api = {
   texts: () => getJson<TextEntry[]>("/api/texts"),
   text: (id: string) => getJson<TextBody>(`/api/texts/${encodeURIComponent(id)}`),
   textRaw: (id: string) => getJson<TextRaw>(`/api/text-raw?id=${encodeURIComponent(id)}`),
+  previewReadings: async (text: string): Promise<{ lines: PreviewLine[] }> => {
+    const res = await fetch("/api/preview-readings", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const out = (await res.json()) as { lines: PreviewLine[]; error?: string };
+    if (!res.ok) throw new Error(out.error ?? `미리보기 실패: ${res.status}`);
+    return out;
+  },
   putTextRaw: async (id: string, body: { sha1: string; raw: string }): Promise<TextBody & { raw: string }> => {
     const res = await fetch(`/api/text-raw?id=${encodeURIComponent(id)}`, {
       method: "PUT",

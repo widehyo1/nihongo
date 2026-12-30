@@ -82,12 +82,18 @@ test("원문 수정: 앱 안에서 후리가나를 고쳐 미리 보고 저장�
     await expect(ta).toBeVisible();
     await expect(ta).toHaveValue(orig.raw);
 
+    // 왼쪽이 '앱에서 보일 모양', 오른쪽이 '원문'이고 자동 요미가나가 보인다
+    const [outBox, rawBox] = await Promise.all([page.locator(".raw-olines").boundingBox(), ta.boundingBox()]);
+    expect(outBox!.x).toBeLessThan(rawBox!.x);
+    await expect(page.locator(".raw-olines .seg.auto", { hasText: "天気" }).locator("rt")).toHaveText("てんき");
+
     // 괄호 읽기를 넣으면 변환 버튼이 나타나고, 누르면 ＜＞로 바뀌어 미리보기에 루비가 보인다
     await ta.fill("# 今日の天気\n今日（こんにち）は良い天気です。\n｜明日＜あした＞は雨が降るでしょう。\n");
     const conv = page.getByRole("button", { name: /괄호 읽기 → ＜＞/ });
     await expect(conv).toBeVisible();
     await conv.click();
     await expect(page.locator(".raw-olines ruby").first()).toHaveText("今日こんにち");
+    await expect(page.locator(".raw-olines .seg.auto", { hasText: "天気" }).locator("rt")).toHaveText("てんき");
 
     await page.locator(".raw-editor .raw-save").click();
     await expect(page.locator(".vocab-toast")).toContainText("원문을 저장했습니다");

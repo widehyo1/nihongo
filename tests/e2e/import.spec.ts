@@ -12,9 +12,13 @@ test("VocaDB에서 찾아 미리 보고 저장하면 서재에 글이 생긴다"
   await page.locator('.imp-results button.pick[data-song="424242"]').click();
   const preview = page.locator(".imp-preview");
   await expect(preview).toBeVisible();
-  // 괄호 읽기 今日（きょう）가 ＜＞ 루비로 바뀐 모양
+  // 왼쪽이 '앱에서 보일 모양', 오른쪽이 '원문'
+  const [outBox, rawBox] = await Promise.all([preview.locator(".pv-out").boundingBox(), preview.locator(".pv-raw").boundingBox()]);
+  expect(outBox!.x).toBeLessThan(rawBox!.x);
+  // 괄호 읽기 今日（きょう）가 ＜＞ 루비로 바뀐 모양 + 나머지 한자의 자동 요미가나
   await expect(preview.locator(".pv-out")).toContainText("今日");
   await expect(preview.locator(".pv-out rt").first()).toHaveText("きょう");
+  await expect(preview.locator(".pv-out .seg.auto", { hasText: "天気" }).locator("rt")).toHaveText("てんき");
   await preview.getByRole("button", { name: "저장" }).click();
 
   // 저장하면 검색 목록으로 돌아오고, 그 줄에 '가져옴'

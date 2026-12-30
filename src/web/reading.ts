@@ -8,12 +8,13 @@
  * - 고른 범위의 한자는 한자 카드(#/kanji/<字>)로 가는 링크로 보인다 (docs/06 §5.3, T19).
  * - ?line=N으로 열면 그 줄을 가운데에 두고 표시한다(단어장·사전 패널의 문장에서 올 때).
  */
-import { convertParenReadings, findParenReadings, normalizeNewlines } from "../core/lyrics.ts";
-import { type Segment, parseLine } from "../core/text.ts";
+import { convertParenReadings, findParenReadings } from "../core/lyrics.ts";
+import type { Segment } from "../core/text.ts";
 import { type TextBody, api } from "./api.ts";
 import { DICT_ADD_VOCAB } from "./dictPanel.ts";
 import { createSidePanel } from "./sidePanel.ts";
 import { esc, practiceHref } from "./dom.ts";
+import { createPreviewRenderer } from "./preview.ts";
 import { type VocabMark, handleAddVocab, toast, vocabApi } from "./vocab-api.ts";
 
 const isKanjiSurface = (s: string) => /[\p{Script=Han}々〆ヶ]/u.test(s);
@@ -29,25 +30,6 @@ function kind(s: Segment): string {
 function segHtml(s: Segment, i: number): string {
   const inner = s.ruby ? `<ruby>${esc(s.surface)}<rt>${esc(s.reading)}</rt></ruby>` : esc(s.surface);
   return `<span class="seg ${kind(s)}" data-i="${i}">${inner}</span>`;
-}
-
-/** 원문 수정 미리보기: 가져오기 화면과 같은 parseLine 규칙으로 루비를 그린다 */
-function rubyHtml(line: string): string {
-  return parseLine(line)
-    .map((s) => (s.ruby ? `<ruby>${esc(s.surface)}<rt>${esc(s.reading)}</rt></ruby>` : esc(s.surface)))
-    .join("");
-}
-
-function previewHtml(raw: string): string {
-  return normalizeNewlines(raw)
-    .replace(/\n$/, "")
-    .split("\n")
-    .map((l) => {
-      const m = /^#\s+(.+)$/.exec(l.trim());
-      if (m) return `<div class="ol title">${esc(m[1]!)}</div>`;
-      return `<div class="ol">${l.trim() === "" ? "&nbsp;" : rubyHtml(l)}</div>`;
-    })
-    .join("");
 }
 
 type Selection = { line: number; from: number; to: number };
@@ -104,12 +86,12 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
         </div>
         <div class="raw-cols">
           <div class="raw-col">
-            <h3>원문</h3>
-            <textarea class="raw-ta" aria-label="원문 수정" lang="ja" spellcheck="false"></textarea>
+            <h3>앱에서 보일 모양 <small class="pv-legend"><span class="seg auto">자동</span> <span class="seg file">본문 루비</span> <span class="seg unread">읽기 없음</span></small></h3>
+            <div class="raw-olines"></div>
           </div>
           <div class="raw-col">
-            <h3>앱에서 보일 모양</h3>
-            <div class="raw-olines"></div>
+            <h3>원문</h3>
+            <textarea class="raw-ta" aria-label="원문 수정" lang="ja" spellcheck="false"></textarea>
           </div>
         </div>
       </div>
@@ -419,15 +401,17 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   };
   document.addEventListener("keydown", onKey);
 
-  /** 원문 수정(가져오기 미리보기와 같은 2단 편집·실시간 루비 미리보기) */
+  /** 원문 수정(가져오기 미리보기와 같은 2단 편집·실시간 요미가나 미리보기) */
   let rawSha1 = text.sha1;
-  function syncRawPreview() {
-    rawOlines.innerHTML = previewHtml(rawTa.value);
+  const rawPreview = createPreviewRenderer(() => rawOlines);
+  function syncRawPreview(immediate = false, renderLocalFirst = false) {
+    rawPreview.update(rawTa.value, { immediate, renderLocalFirst });
     const pts = findParenReadings(rawTa.value).length;
     rawConvertBtn.hidden = pts === 0;
     if (pts > 0) rawConvertBtn.textContent = `괄호 읽기 → ＜＞ (${pts}곳)`;
   }
   function closeRawEditor() {
+    rawPreview.cancel();
     rawEditor.hidden = true;
     legendEl.hidden = false;
     linesEl.hidden = false;
@@ -449,7 +433,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
       rawSaveBtn.disabled = false;
       rawMsg.textContent = "";
       rawMsg.className = "raw-msg";
-      syncRawPreview();
+      syncRawPreview(true, true);
       legendEl.hidden = true;
       linesEl.hidden = true;
       rawEditBtn.hidden = true;
@@ -483,10 +467,10 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   rawSaveBtn.addEventListener("click", () => void saveRawEditor());
   rawConvertBtn.addEventListener("click", () => {
     rawTa.value = convertParenReadings(rawTa.value);
-    syncRawPreview();
+    syncRawPreview(true);
     rawTa.focus();
   });
-  rawTa.addEventListener("input", syncRawPreview);
+  rawTa.addEventListener("input", () => syncRawPreview(false));
   rawTa.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
@@ -500,6 +484,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   if (focusLine > 0) focusRow?.classList.add("focus");
   focusRow?.scrollIntoView({ block: "center" });
   return () => {
+    rawPreview.cancel();
     document.removeEventListener("keydown", onKey);
     dict.el.remove();
   };
