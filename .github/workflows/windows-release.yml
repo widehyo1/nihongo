@@ -60,7 +60,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $ver = '${{ steps.meta.outputs.app_version }}'
           $zip = Resolve-Path "dist\${{ steps.meta.outputs.zip_name }}"
-          $testRoot = Join-Path $env:TEMP 'nihongo 배포 테스트'
+          $testRoot = Join-Path $env:RUNNER_TEMP 'nihongo 배포 테스트'
           if (Test-Path $testRoot) { Remove-Item $testRoot -Recurse -Force }
           New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
 
@@ -80,8 +80,9 @@ jobs:
           $ps51 = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
           $commonPs1 = Join-Path $appDir 'tools\windows\common.ps1'
           $found = (& $ps51 -NoProfile -ExecutionPolicy Bypass -Command ". '$commonPs1'; Find-Node").Trim()
-          $expectedNode = Join-Path $appDir 'runtime\node.exe'
-          if ($found -ne $expectedNode) { throw "Find-Node 불일치: expected=$expectedNode got=$found" }
+          $expectedNode = (Get-Item (Join-Path $appDir 'runtime\node.exe')).FullName
+          $foundFull = (Get-Item $found).FullName
+          if ($foundFull -ne $expectedNode) { throw "Find-Node 불일치: expected=$expectedNode got=$foundFull" }
 
           # 2) 설치 없이 동봉된 node.exe로 바로 서버 기동 및 주요 API 확인
           $cfgDir = Join-Path $testRoot 'cfg'
