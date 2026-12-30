@@ -28,3 +28,7 @@ export function setPreferredInput(v: "romaji" | "ime"): void {
 export function readingHref(id: string, line = 0): string {
   return `#/reading/${encodeURIComponent(id)}${line > 0 ? `?line=${line}` : ""}`;
 }
+
+export function readPracticeHref(id: string): string {
+  return `#/read-practice/${encodeURIComponent(id)}`;
+}

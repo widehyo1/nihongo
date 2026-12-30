@@ -7,7 +7,7 @@
  */
 import "./list.css";
 import { type TextEntry, api } from "./api.ts";
-import { esc, practiceHref, preferredInput, readingHref, setPreferredInput } from "./dom.ts";
+import { esc, practiceHref, preferredInput, readPracticeHref, readingHref, setPreferredInput } from "./dom.ts";
 import { type EntryKind, type FolderNode, baseOf, joinPath, libraryApi, parentOf } from "./library-api.ts";
 import { type SongOut, importApi } from "./views/import-api.ts";
 
@@ -75,7 +75,7 @@ function item(t: TextEntry, showFolder: boolean): string {
       <a class="start" href="${practiceHref(t.id)}">${esc(t.title)}</a>
       ${where}
       <small class="meta">${meta.map(esc).join(" · ")}</small>
-      <span class="actions">${resume}<a class="test" href="${practiceHref(t.id, "test")}">検定 5分</a><a class="reading-link" href="${readingHref(t.id)}">읽기</a><a class="study-link" href="#/study?deck=${encodeURIComponent(`text:${t.id}`)}" title="이 글의 단어·한자를 먼저 익히기 (docs/06 §5.3)">예습</a>
+      <span class="actions">${resume}<a class="test" href="${practiceHref(t.id, "test")}">検定 5分</a><a class="read-practice-link" href="${readPracticeHref(t.id)}" title="후리가나 없이 문맥 독음 연습">독음</a><a class="reading-link" href="${readingHref(t.id)}">읽기</a><a class="study-link" href="#/study?deck=${encodeURIComponent(`text:${t.id}`)}" title="이 글의 단어·한자를 먼저 익히기 (docs/06 §5.3)">예습</a>
         <button type="button" class="ent-btn" data-act="rename">이름</button><button type="button" class="ent-btn" data-act="trash">휴지통</button></span>
     </li>`;
 }

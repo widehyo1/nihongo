@@ -21,6 +21,8 @@ async function json<T>(res: Response, what: string): Promise<T> {
   return body;
 }
 
+export type AddCardItem = { key: string; tags?: string[] };
+
 export const studyApi = {
   /** 덱의 문제 n개(기본 20) */
   next: async (deck: string, n = 20): Promise<StudyNext> =>
@@ -30,5 +32,11 @@ export const studyApi = {
     json<Card>(
       await fetch("/api/study/review", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
       "답 저장",
+    ),
+  /** 카드 등록(중복 시 기존 SRS 이력을 유지하고 tags만 합친다) */
+  addCards: async (cards: AddCardItem[]): Promise<{ added: number; cards: Card[] }> =>
+    json<{ added: number; cards: Card[] }>(
+      await fetch("/api/study/cards", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cards }) }),
+      "카드 등록",
     ),
 };

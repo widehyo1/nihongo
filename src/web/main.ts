@@ -9,6 +9,7 @@ import { showKana } from "./kana.ts";
 import { showList } from "./list.ts";
 import { showNewText } from "./newText.ts";
 import { showPractice } from "./practice.ts";
+import { showReadPractice } from "./readPractice.ts";
 import { showReading } from "./reading.ts";
 import { showSettings } from "./settings.ts";
 import { DICT_ADD_VOCAB } from "./dictPanel.ts";
@@ -82,6 +83,10 @@ async function route() {
       const inputQ = q.get("input");
       const input = inputQ === "ime" || inputQ === "romaji" ? inputQ : undefined;
       next = await showPractice(view, decodeURIComponent(m[1]!), mode, from, seg, input);
+    } else if (/^#\/read-practice\//.test(hash)) {
+      const rp = /^#\/read-practice\/([^?]+)(?:\?.*)?$/.exec(hash);
+      if (!rp) throw new Error("잘못된 주소");
+      next = await showReadPractice(view, decodeURIComponent(rp[1]!));
     } else if (/^#\/reading\//.test(hash)) {
       const r = /^#\/reading\/([^?]+)(?:\?line=(\d+))?$/.exec(hash);
       if (!r) throw new Error("잘못된 주소");
@@ -128,7 +133,7 @@ async function checkNewBuild() {
   try {
     const latest = scriptOf(await (await fetch("./", { cache: "no-store" })).text());
     if (!latest || !myScript || latest === myScript) return;
-    if (!location.hash.startsWith("#/practice/")) {
+    if (!location.hash.startsWith("#/practice/") && !location.hash.startsWith("#/read-practice/")) {
       location.reload();
       return;
     }

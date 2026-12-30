@@ -42,7 +42,7 @@ export function deckLabel(spec: string): string {
     case "text": return `글 예습: ${arg.replace(/\.txt$/, "")}`;
     case "kanken": return `한검 ${arg.replace(/^2\.5$/, "준2")}급`;
     case "grade": return arg === "7" ? "중학교 한자" : `${arg}학년 한자`;
-    case "tag": return `태그: ${arg}`;
+    case "tag": return arg === "reading-weak" ? "독음 취약" : `태그: ${arg}`;
     default: return spec;
   }
 }
@@ -57,7 +57,7 @@ function deckNav(cur: string): string {
   const opts = (vals: string[], prefix: string, label: (v: string) => string) =>
     vals.map((v) => `<option value="${prefix}:${v}"${cur === `${prefix}:${v}` ? " selected" : ""}>${esc(label(v))}</option>`).join("");
   return `<nav class="decks" aria-label="덱">
-      ${["due", "missed", "vocab"].map(link).join("")}
+      ${["due", "missed", "vocab", "tag:reading-weak"].map(link).join("")}
       <select class="deck-pick" aria-label="한검 급수 덱"><option value="">한검 급수…</option>${opts(KANKEN, "kanken", (v) => `${v}급`)}</select>
       <select class="deck-pick" aria-label="학년 덱"><option value="">학년…</option>${opts(GRADES, "grade", (v) => (v === "7" ? "중학교" : `${v}학년`))}</select>
     </nav>`;
