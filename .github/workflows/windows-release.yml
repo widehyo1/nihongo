@@ -1,0 +1,143 @@
+name: Windows Standalone Zip
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*.*.*'
+    branches:
+      - master
+    paths:
+      - 'src/**'
+      - 'tools/windows/**'
+      - 'tools/import-dict.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/windows-release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read versions
+        id: meta
+        shell: pwsh
+        run: |
+          $pkg = Get-Content package.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $nodeVer = (Get-Content .nvmrc -TotalCount 1).Trim().TrimStart('v')
+          "app_version=$($pkg.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "node_version=$nodeVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "zip_name=nihongo-v$($pkg.version)-win-x64.zip" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Setup Node (for build)
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.meta.outputs.node_version }}
+          cache: npm
+
+      - name: Install and build web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Package standalone zip
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\windows\package-zip.ps1 -Arch x64 -SkipBuild
+
+      - name: Verify standalone zip without Node on PATH (Korean + space path)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = '${{ steps.meta.outputs.app_version }}'
+          $zip = Resolve-Path "dist\${{ steps.meta.outputs.zip_name }}"
+          $testRoot = Join-Path $env:TEMP 'nihongo 배포 테스트'
+          if (Test-Path $testRoot) { Remove-Item $testRoot -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
+
+          Expand-Archive -Path $zip -DestinationPath $testRoot -Force
+          $appDir = Join-Path $testRoot "Nihongo-v$ver"
+          if (-not (Test-Path (Join-Path $appDir 'Nihongo.exe'))) { throw 'Nihongo.exe 없음' }
+          if (-not (Test-Path (Join-Path $appDir 'runtime\node.exe'))) { throw 'runtime\node.exe 없음' }
+          if (-not (Test-Path (Join-Path $appDir 'dist\web\index.html'))) { throw 'dist\web\index.html 없음' }
+          if (Test-Path (Join-Path $appDir 'node_modules\vite')) { throw 'dev 의존성(vite)이 포함됨' }
+
+          # PATH에서 시스템 Node를 제거한 깨끗한 환경에서 검증
+          $cleanPath = ($env:PATH -split ';' | Where-Object { $_ -and $_ -notmatch 'node' }) -join ';'
+          $env:PATH = $cleanPath
+          if (Get-Command node -ErrorAction SilentlyContinue) { throw 'PATH에 node가 아직 남아 있음' }
+
+          # 1) Windows PowerShell 5.1에서 common.ps1의 Find-Node가 동봉된 runtime\node.exe를 찾는지 확인
+          $ps51 = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $commonPs1 = Join-Path $appDir 'tools\windows\common.ps1'
+          $found = (& $ps51 -NoProfile -ExecutionPolicy Bypass -Command ". '$commonPs1'; Find-Node").Trim()
+          $expectedNode = Join-Path $appDir 'runtime\node.exe'
+          if ($found -ne $expectedNode) { throw "Find-Node 불일치: expected=$expectedNode got=$found" }
+
+          # 2) 설치 없이 동봉된 node.exe로 바로 서버 기동 및 주요 API 확인
+          $cfgDir = Join-Path $testRoot 'cfg'
+          New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+          $port = 14649
+          @{ port = $port; textsDir = (Join-Path $testRoot 'texts'); dataDir = (Join-Path $testRoot 'data') } |
+            ConvertTo-Json | Set-Content (Join-Path $cfgDir 'config.json') -Encoding UTF8
+
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = $found
+          $psi.Arguments = 'src/server/main.ts'
+          $psi.WorkingDirectory = $appDir
+          $psi.UseShellExecute = $false
+          $psi.CreateNoWindow = $true
+          $psi.EnvironmentVariables['NIHONGO_CONFIG'] = (Join-Path $cfgDir 'config.json')
+          $proc = [System.Diagnostics.Process]::Start($psi)
+          try {
+            $base = "http://127.0.0.1:$port"
+            $up = $false
+            for ($i = 0; $i -lt 100; $i++) {
+              try {
+                if ((Invoke-WebRequest -TimeoutSec 1 -Uri "$base/api/config").StatusCode -eq 200) {
+                  $up = $true; break
+                }
+              } catch {}
+              if ($proc.HasExited) { throw "서버가 조기 종료됨 (exit=$($proc.ExitCode))" }
+              Start-Sleep -Milliseconds 150
+            }
+            if (-not $up) { throw '서버 기동 타임아웃' }
+
+            $html = (Invoke-WebRequest -Uri "$base/").Content
+            if ($html -notmatch '<!doctype html>') { throw 'index.html 응답 이상' }
+
+            $cfg = Invoke-RestMethod -Uri "$base/api/config"
+            if ($cfg.version -ne $ver) { throw "버전 불일치: expected=$ver got=$($cfg.version)" }
+
+            $pvBytes = [System.Text.Encoding]::UTF8.GetBytes('{"text":"天気"}')
+            $pv = Invoke-RestMethod -Method Post -Uri "$base/api/preview-readings" -ContentType 'application/json; charset=utf-8' -Body $pvBytes
+            $reading = $pv.lines[0].segments[0].reading
+            if ($reading -ne 'てんき') { throw "자동 요미가나 응답 이상: $reading" }
+
+            Write-Host "무설치 standalone 검증 통과: Nihongo v$ver" -ForegroundColor Green
+          } finally {
+            if ($proc -and -not $proc.HasExited) { $proc.Kill() }
+          }
+
+      - name: Upload standalone zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.zip_name }}
+          path: dist/${{ steps.meta.outputs.zip_name }}
+          retention-days: 14
+
+      - name: Create GitHub Release (on v*.*.* tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ steps.meta.outputs.zip_name }}
+          generate_release_notes: true

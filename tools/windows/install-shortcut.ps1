@@ -12,6 +12,9 @@ $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.
 if (-not (Find-Node)) { Write-Warning "Node $NihongoNodeVersion 이상이 없습니다. 저장소 폴더의 '설치.cmd'를 실행하세요." }
 if (-not (Test-Path (Join-Path $repo 'node_modules'))) { Write-Warning "의존성이 없습니다. 저장소 폴더의 '설치.cmd'를 실행하세요: $repo" }
 
+$exe = Join-Path $repo 'Nihongo.exe'
+$useExe = Test-Path $exe
+
 $shell = New-Object -ComObject WScript.Shell
 $dirs = @(
   [Environment]::GetFolderPath('Desktop'),
@@ -20,12 +23,18 @@ $dirs = @(
 foreach ($dir in $dirs) {
   $path = Join-Path $dir 'Nihongo 타자연습.lnk'
   $lnk = $shell.CreateShortcut($path)
-  $lnk.TargetPath = $powershell
-  # 창 없이 실행기만 돈다(-WindowStyle Hidden). 바로가기 자체도 최소화(7)로 열어 깜빡임을 줄인다
-  $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$launch`""
+  if ($useExe) {
+    $lnk.TargetPath = $exe
+    $lnk.Arguments = ''
+    $lnk.WindowStyle = 1
+  } else {
+    $lnk.TargetPath = $powershell
+    # 창 없이 실행기만 돈다(-WindowStyle Hidden). 바로가기 자체도 최소화(7)로 열어 깜빡임을 줄인다
+    $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$launch`""
+    $lnk.WindowStyle = 7
+  }
   $lnk.WorkingDirectory = $repo
   $lnk.IconLocation = "$icon,0"
-  $lnk.WindowStyle = 7
   $lnk.Description = '일본어 긴 글 타자연습'
   $lnk.Save()
   Write-Host "만들었습니다: $path"

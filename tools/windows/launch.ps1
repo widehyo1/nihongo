@@ -41,12 +41,15 @@ function Test-Up {
   try { return (Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 -Uri "$base/api/config").StatusCode -eq 200 } catch { return $false }
 }
 
-# 1) 화면 빌드
-$needBuild = -not (Test-Path $BuildOut)
-if (-not $needBuild) { $needBuild = [bool](Get-NewerFile @('src\web', 'src\core') (Get-Item $BuildOut).LastWriteTime) }
-if ($needBuild) {
-  Write-Log '화면 빌드'
-  & $node node_modules\vite\bin\vite.js build --logLevel warn *>> $Log
+# 1) 화면 빌드 (개발 저장소처럼 vite가 있을 때만. standalone 배포본은 dist\web 이 이미 들어 있다)
+$vite = Join-Path $Repo 'node_modules\vite\bin\vite.js'
+if (Test-Path $vite) {
+  $needBuild = -not (Test-Path $BuildOut)
+  if (-not $needBuild) { $needBuild = [bool](Get-NewerFile @('src\web', 'src\core') (Get-Item $BuildOut).LastWriteTime) }
+  if ($needBuild) {
+    Write-Log '화면 빌드'
+    & $node $vite build --logLevel warn *>> $Log
+  }
 }
 
 # 2) 오래된 서버 다시 띄우기
