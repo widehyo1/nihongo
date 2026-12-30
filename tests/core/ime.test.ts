@@ -49,6 +49,20 @@ describe("IME 모드 세션", () => {
     s = dispatch(s, { type: "key", key: "k" }, 0);
     expect(s.input).toEqual({ committed: [], pending: "" });
   });
+
+  it("공백(반각·전각)은 쳐도 무시하고 안 쳐도 정답으로 판정한다", () => {
+    let s = createSession([buildTargetIme(parseLine("Hello world テスト　テスト"))], opts);
+    s = dispatch(s, { type: "commit", text: " " }, 100);
+    expect(s.startedAt).toBeNull();
+    s = dispatch(s, { type: "commit", text: "Hello" }, 200);
+    s = dispatch(s, { type: "commit", text: " " }, 250);
+    s = dispatch(s, { type: "commit", text: "world" }, 300);
+    s = dispatch(s, { type: "commit", text: "　" }, 350);
+    s = dispatch(s, { type: "commit", text: "テスト テスト" }, 400);
+    expect(s.startedAt).toBe(200);
+    expect(snapshot(s, 1000).states.every((v) => v === 1)).toBe(true);
+    expect(snapshot(s, 1000).accuracy).toBe(100);
+  });
 });
 
 describe("IME 모드 반각 가타카나", () => {

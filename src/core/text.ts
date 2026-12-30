@@ -160,9 +160,9 @@ export function buildTarget(segments: Segment[]): Target {
 /** 반각·전각 공백: 모드 A에서는 칠 단위에서 뺀다. */
 const isBlank = (ch: string) => ch === " " || ch === "\u3000";
 
-/** 모드 A: IME로 확정한 글자열을 단위로. 통째로 NFKC해야 반각 탁점이 앞 글자와 합쳐진다 */
+/** 모드 A: IME로 확정한 글자열을 단위로. 통째로 NFKC해야 반각 탁점이 앞 글자와 합쳐진다. 공백은 목표와 같이 무시한다. */
 export function normalizeImeText(text: string): string[] {
-  return [...text.normalize("NFKC")];
+  return [...text.normalize("NFKC")].filter((c) => !isBlank(c));
 }
 
 /**

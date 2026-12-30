@@ -149,6 +149,7 @@ export function dispatch(s: Session, ev: SessionEvent, now: number): Session {
     case "commit": {
       if (s.opts.inputMode !== "ime" || ev.text === "") return s;
       const chars = normalizeImeText(ev.text); // 확정 글자열 통째로 NFKC: 반각 ｶﾞ도 ガ 하나
+      if (chars.length === 0) return s;
       return maybeAuto({ ...s, input: { committed: [...s.input.committed, ...chars], pending: "" }, startedAt: s.startedAt ?? now }, now);
     }
     case "key": {
