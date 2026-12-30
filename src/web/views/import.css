@@ -45,15 +45,17 @@
 .rlines, .olines { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 0; max-height: 60vh; overflow: auto; }
 .rl { display: flex; align-items: baseline; gap: 8px; padding: 1px 10px; line-height: 1.8; }
 .rl.has-pt { background: #fbfbf4; }
+.rl.jump-hi { background: #fde68a; }
 .rl .ln { color: var(--muted); font-size: 0.7em; min-width: 2.2em; text-align: right; flex: none; }
 .rl .tx { flex: 1; white-space: pre-wrap; word-break: break-all; }
 .rl mark { background: #fff1b8; border-radius: 2px; }
 .rl mark.off { background: none; text-decoration: line-through; color: var(--muted); }
 .rl .rt-toggle { flex: none; font-size: 0.75em; color: var(--muted); display: inline-flex; gap: 2px; align-items: center; cursor: pointer; }
-.olines .ol { padding: 2px 14px; font-size: 1.1em; line-height: 2; }
+.olines .ol { display: flex; align-items: baseline; gap: 8px; padding: 2px 14px 2px 6px; font-size: 1.1em; line-height: 2; }
 .olines .ol.title { font-weight: 700; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .olines rt { font-size: 0.5em; color: var(--muted); }
-.raw-edit { width: calc(100% - 20px); margin: 0 10px 6px; min-height: 50vh; font: inherit; line-height: 1.6; border: 1px solid var(--line); border-radius: 4px; padding: 6px; box-sizing: border-box; }
+.import .olines button.ol-ln { border: none; background: none; padding: 0 4px 0 0; }
+.raw-edit-wrap { width: calc(100% - 20px); margin: 0 10px 6px; height: 50vh; min-height: 260px; }
 .rlines [data-raw-done] { margin: 0 10px; }
 
 .pv-save { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px; }

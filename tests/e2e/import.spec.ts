@@ -19,6 +19,27 @@ test("VocaDB에서 찾아 미리 보고 저장하면 서재에 글이 생긴다"
   await expect(preview.locator(".pv-out")).toContainText("今日");
   await expect(preview.locator(".pv-out rt").first()).toHaveText("きょう");
   await expect(preview.locator(".pv-out .seg.auto", { hasText: "天気" }).locator("rt")).toHaveText("てんき");
+
+  // 원문에 제목 줄이 없으므로 미리보기 제목 줄에는 줄번호가 없고, 가사 첫 줄이 1번으로 원문과 맞는다
+  await expect(preview.locator(".pv-out .ol.title .ol-ln.empty")).toHaveCount(1);
+  await expect(preview.locator(".pv-out button.ol-ln").first()).toHaveText("1");
+
+  // 원문 수정이 닫혀 있을 때 왼쪽 줄번호를 클릭하면 원문 보기의 해당 줄이 강조·스크롤된다
+  await preview.locator('.pv-out .ol-ln[data-display-line="3"]').click();
+  await expect(preview.locator('.pv-raw .rl[data-raw-line="4"]')).toHaveClass(/jump-hi/);
+
+  // 원문 수정을 연 상태에서 왼쪽 줄번호를 클릭하면 textarea의 해당 줄로 이동·선택된다
+  await preview.getByRole("button", { name: "원문 수정" }).click();
+  await expect(preview.locator(".raw-edit-wrap .ta-gutter")).toBeVisible();
+  await preview.locator('.pv-out .ol-ln[data-display-line="3"]').click();
+  await expect(preview.locator(".raw-edit-wrap .ta-gutter .gl.active")).toHaveText("4");
+  const selected = await preview.locator("textarea.raw-edit").evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    return t.value.slice(t.selectionStart, t.selectionEnd);
+  });
+  expect(selected).toBe("明日も晴れ");
+  await preview.getByRole("button", { name: "수정 끝" }).click();
+
   await preview.getByRole("button", { name: "저장" }).click();
 
   // 저장하면 검색 목록으로 돌아오고, 그 줄에 '가져옴'

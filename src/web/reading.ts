@@ -14,7 +14,7 @@ import { type TextBody, api } from "./api.ts";
 import { DICT_ADD_VOCAB } from "./dictPanel.ts";
 import { createSidePanel } from "./sidePanel.ts";
 import { esc, practiceHref } from "./dom.ts";
-import { createPreviewRenderer } from "./preview.ts";
+import { createPreviewRenderer, setupNumberedTextarea } from "./preview.ts";
 import { type VocabMark, handleAddVocab, toast, vocabApi } from "./vocab-api.ts";
 
 const isKanjiSurface = (s: string) => /[\p{Script=Han}々〆ヶ]/u.test(s);
@@ -91,7 +91,10 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
           </div>
           <div class="raw-col">
             <h3>원문</h3>
-            <textarea class="raw-ta" aria-label="원문 수정" lang="ja" spellcheck="false"></textarea>
+            <div class="ta-wrap raw-ta-wrap">
+              <div class="ta-gutter" aria-hidden="true"></div>
+              <textarea class="raw-ta" aria-label="원문 수정" lang="ja" spellcheck="false"></textarea>
+            </div>
           </div>
         </div>
       </div>
@@ -119,7 +122,9 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   const linesEl = $<HTMLDivElement>(".rlines");
   const rawEditBtn = $<HTMLButtonElement>(".raw-edit-btn");
   const rawEditor = $<HTMLDivElement>(".raw-editor");
+  const rawTaWrap = $<HTMLDivElement>(".raw-ta-wrap");
   const rawTa = $<HTMLTextAreaElement>(".raw-ta");
+  const rawTaCtrl = setupNumberedTextarea(rawTaWrap);
   const rawOlines = $<HTMLDivElement>(".raw-olines");
   const rawSaveBtn = $<HTMLButtonElement>(".raw-save");
   const rawCancelBtn = $<HTMLButtonElement>(".raw-cancel");
@@ -430,6 +435,7 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
       const r = await api.textRaw(id);
       rawSha1 = r.sha1;
       rawTa.value = r.raw;
+      rawTaCtrl.sync();
       rawSaveBtn.disabled = false;
       rawMsg.textContent = "";
       rawMsg.className = "raw-msg";
@@ -467,8 +473,14 @@ export async function showReading(root: HTMLElement, id: string, focusLine = 0):
   rawSaveBtn.addEventListener("click", () => void saveRawEditor());
   rawConvertBtn.addEventListener("click", () => {
     rawTa.value = convertParenReadings(rawTa.value);
+    rawTaCtrl.sync();
     syncRawPreview(true);
     rawTa.focus();
+  });
+  rawOlines.addEventListener("click", (e) => {
+    const btn = (e.target as Element).closest<HTMLButtonElement>(".ol-ln[data-ol-line]");
+    if (!btn) return;
+    rawTaCtrl.scrollToLine(Number(btn.dataset.olLine));
   });
   rawTa.addEventListener("input", () => syncRawPreview(false));
   rawTa.addEventListener("keydown", (e) => {

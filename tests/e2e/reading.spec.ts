@@ -95,6 +95,25 @@ test("원문 수정: 앱 안에서 후리가나를 고쳐 미리 보고 저장�
     await expect(page.locator(".raw-olines ruby").first()).toHaveText("今日こんにち");
     await expect(page.locator(".raw-olines .seg.auto", { hasText: "天気" }).locator("rt")).toHaveText("てんき");
 
+    // 긴 원문에서 왼쪽 줄번호를 클릭하면 오른쪽 textarea가 해당 줄을 가운데로 스크롤·선택한다
+    const many = Array.from({ length: 60 }, (_, i) => (i === 0 ? "# 今日の天気" : `行${i + 1}の天気です。`)).join("\n");
+    await ta.fill(many);
+    const btn40 = page.locator('.raw-olines .ol-ln[data-ol-line="40"]');
+    await expect(btn40).toBeVisible();
+    await btn40.click();
+    await expect(page.locator(".raw-ta-wrap .ta-gutter .gl.active")).toHaveText("40");
+    const jump = await ta.evaluate((el) => {
+      const t = el as HTMLTextAreaElement;
+      return {
+        scrollTop: t.scrollTop,
+        selected: t.value.slice(t.selectionStart, t.selectionEnd),
+      };
+    });
+    expect(jump.scrollTop).toBeGreaterThan(0);
+    expect(jump.selected).toBe("行40の天気です。");
+
+    // 다시 짧은 본문으로 채우고 저장 검증
+    await ta.fill("# 今日の天気\n今日＜こんにち＞は良い天気です。\n｜明日＜あした＞は雨が降るでしょう。\n");
     await page.locator(".raw-editor .raw-save").click();
     await expect(page.locator(".vocab-toast")).toContainText("원문을 저장했습니다");
     await expect(page.locator('.rline[data-line="0"] .seg.file', { hasText: "今日" }).locator("rt")).toHaveText("こんにち");

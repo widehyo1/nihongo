@@ -10,7 +10,14 @@ import { type ParenReading, normalizeNewlines, prepareLyrics } from "../../core/
 import { api } from "../api.ts";
 import { esc, practiceHref, readingHref } from "../dom.ts";
 import { type FolderNode, libraryApi } from "../library-api.ts";
-import { createPreviewRenderer, localPreviewLines, renderPreviewLines } from "../preview.ts";
+import {
+  type NumberedTextarea,
+  createPreviewRenderer,
+  localPreviewLines,
+  mapPreviewLineToRaw,
+  renderPreviewLines,
+  setupNumberedTextarea,
+} from "../preview.ts";
 import { ApiError, type ImportSource, type PreviewData, type SongOut, importApi } from "./import-api.ts";
 
 type Tab = "vocadb" | "fandom" | "paste";
@@ -104,6 +111,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
   const resultsEl = root.querySelector<HTMLElement>(".imp-results")!;
   const previewEl = root.querySelector<HTMLElement>(".imp-preview")!;
   const outPreview = createPreviewRenderer(() => previewEl.querySelector<HTMLElement>(".olines"));
+  let rawEditCtrl: NumberedTextarea | null = null;
 
   function say(html: string, bad = false) {
     msgEl.hidden = html === "";
@@ -417,7 +425,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
         const toggle = pts.length
           ? `<label class="rt-toggle" title="이 줄의 괄호 읽기를 ＜＞로 바꾸기"><input type="checkbox" data-line="${i}" ${off ? "" : "checked"} ${d.noRuby ? "disabled" : ""}>루비</label>`
           : "";
-        return `<div class="rl${pts.length ? " has-pt" : ""}"><span class="ln">${i + 1}</span><span class="tx">${rawLineHtml(l, pts, off) || "&nbsp;"}</span>${toggle}</div>`;
+        return `<div class="rl${pts.length ? " has-pt" : ""}" data-raw-line="${i + 1}"><span class="ln">${i + 1}</span><span class="tx">${rawLineHtml(l, pts, off) || "&nbsp;"}</span>${toggle}</div>`;
       })
       .join("");
   }
@@ -428,8 +436,13 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
     return folder ? `${folder}/${name}` : name;
   }
 
+  /** 원문 첫 줄에는 # 제목이 없는데 미리보기에 자동 제목 줄이 붙었는가 */
+  const hasAutoTitle = (d: Draft, text: string) =>
+    /^#\s+/.test(text.trimStart()) && !/^#\s+/.test(d.raw.trimStart());
+
   function renderPreview() {
     const d = draft;
+    rawEditCtrl = null;
     if (!d) {
       outPreview.cancel();
       previewEl.hidden = true;
@@ -437,6 +450,7 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
       return;
     }
     const { text } = computed(d);
+    const skipTitleNum = hasAutoTitle(d, text);
     const on = d.noRuby ? 0 : d.points.filter((p) => !d.off.has(p.line)).length;
     previewEl.hidden = false;
     previewEl.innerHTML = `
@@ -450,14 +464,14 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
         <label><input type="checkbox" data-opt="ruby" ${d.noRuby ? "" : "checked"}> 괄호 읽기 → ＜＞ <small>(${on}/${d.points.length}곳)</small></label>
         <label><input type="checkbox" data-opt="tidy" ${d.tidyBlank ? "checked" : ""}> 빈 줄 정리</label>
         <label><input type="checkbox" data-opt="repeat" ${d.expandRepeats ? "checked" : ""}> 반복 표기(×2) 펼치기</label>
-        <button type="button" data-edit-raw>원문 고치기</button>
+        <button type="button" data-edit-raw>원문 수정</button>
       </div>
       <div class="pv-cols">
-        <div class="pv-out" aria-label="앱에서 보일 모양"><h3>앱에서 보일 모양 <small class="pv-legend"><span class="seg auto">자동</span> <span class="seg file">본문 루비</span> <span class="seg unread">읽기 없음</span></small></h3><div class="olines">${renderPreviewLines(localPreviewLines(text))}</div></div>
+        <div class="pv-out" aria-label="앱에서 보일 모양"><h3>앱에서 보일 모양 <small class="pv-legend"><span class="seg auto">자동</span> <span class="seg file">본문 루비</span> <span class="seg unread">읽기 없음</span></small></h3><div class="olines">${renderPreviewLines(localPreviewLines(text), { skipLeadingTitleNumber: skipTitleNum })}</div></div>
         <div class="pv-raw" aria-label="원문"><h3>원문</h3><div class="rlines">${renderRaw(d)}</div></div>
       </div>
       ${renderSave(d)}`;
-    outPreview.update(text, { immediate: true });
+    outPreview.update(text, { immediate: true, skipLeadingTitleNumber: skipTitleNum });
   }
 
   function renderSave(d: Draft): string {
@@ -488,7 +502,8 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
   function refreshOut() {
     const d = draft;
     if (!d) return;
-    outPreview.update(computed(d).text);
+    const { text } = computed(d);
+    outPreview.update(text, { skipLeadingTitleNumber: hasAutoTitle(d, text) });
   }
 
   async function save() {
@@ -601,8 +616,26 @@ export async function show(root: HTMLElement, query: URLSearchParams, _rest = ""
     if (t.closest("[data-edit-raw]") && draft) {
       const box = previewEl.querySelector<HTMLElement>(".pv-raw .rlines");
       if (!box || box.querySelector("textarea")) return;
-      box.innerHTML = `<textarea class="raw-edit" aria-label="원문 고치기">${esc(draft.raw)}</textarea><button type="button" data-raw-done>고치기 끝</button>`;
-      box.querySelector("textarea")!.focus();
+      box.innerHTML = `<div class="ta-wrap raw-edit-wrap"><div class="ta-gutter" aria-hidden="true"></div><textarea class="raw-edit" aria-label="원문 수정" lang="ja" spellcheck="false">${esc(draft.raw)}</textarea></div><button type="button" data-raw-done>수정 끝</button>`;
+      rawEditCtrl = setupNumberedTextarea(box.querySelector<HTMLElement>(".raw-edit-wrap")!);
+      box.querySelector<HTMLTextAreaElement>("textarea")!.focus();
+      return;
+    }
+    const olLn = t.closest<HTMLButtonElement>(".pv-out .ol-ln[data-ol-line]");
+    if (olLn && draft) {
+      const rawLine = mapPreviewLineToRaw(draft.raw, computed(draft).text, Number(olLn.dataset.olLine));
+      if (rawEditCtrl) {
+        rawEditCtrl.scrollToLine(rawLine);
+      } else {
+        const box = previewEl.querySelector<HTMLElement>(".pv-raw .rlines");
+        const row = box?.querySelector<HTMLElement>(`.rl[data-raw-line="${rawLine}"]`);
+        if (box && row) {
+          box.querySelectorAll(".rl.jump-hi").forEach((el) => el.classList.remove("jump-hi"));
+          const top = row.offsetTop - box.offsetTop - box.clientHeight / 2 + row.clientHeight / 2;
+          box.scrollTop = Math.max(0, top);
+          row.classList.add("jump-hi");
+        }
+      }
       return;
     }
     if (t.closest("[data-raw-done]") && draft) {
