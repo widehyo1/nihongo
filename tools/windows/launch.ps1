@@ -26,11 +26,11 @@ function Get-NewerFile([string[]]$paths, [datetime]$than) {
 
 Write-Log '--- 시작'
 
-# node: PATH의 것(nvm-windows·공식 설치본)이나 설치.cmd가 받아 둔 전용 Node (common.ps1)
+# node: 동봉된 runtime\node.exe → PATH의 것(nvm-windows·공식 설치본) (common.ps1)
 . (Join-Path $PSScriptRoot 'common.ps1')
 $node = Find-Node
-if (-not $node) { Show-Alert "Node $NihongoNodeVersion 이상을 찾지 못했습니다. 앱 폴더의 '설치.cmd'를 다시 실행하세요.`n$Repo"; exit 1 }
-if (-not (Test-Path (Join-Path $Repo 'node_modules'))) { Show-Alert "필요한 꾸러미가 없습니다. 앱 폴더의 '설치.cmd'를 실행하세요.`n$Repo"; exit 1 }
+if (-not $node) { Show-Alert "Node $NihongoNodeVersion 이상을 찾지 못했습니다. 배포 zip의 압축을 모두 푼 폴더에서 Nihongo.exe 를 실행하세요.`n$Repo"; exit 1 }
+if (-not (Test-Path (Join-Path $Repo 'node_modules'))) { Show-Alert "필요한 꾸러미가 없습니다. 배포 zip을 다시 풀거나 npm ci 를 실행하세요.`n$Repo"; exit 1 }
 
 # 포트: 설정 파일(%USERPROFILE%\.config\nihongo\config.json)의 port
 $port = 4649

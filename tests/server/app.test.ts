@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/server/app.ts";
 import { DEFAULT_CONFIG, loadConfig } from "../../src/server/config.ts";
@@ -25,7 +25,7 @@ describe("설정과 /api/config", () => {
     const res = await app.request("/api/config");
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(body.textsDir).toBe("/tmp/texts");
+    expect(body.textsDir).toBe(resolve("/tmp/texts"));
     expect(body.linesPerPage).toBe(5);
     expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(body).not.toHaveProperty("port");
@@ -47,7 +47,7 @@ describe("PUT /api/config", () => {
     const saved = JSON.parse(await readFile(path, "utf8"));
     expect(saved).toMatchObject({ linesPerPage: 3, testSeconds: 60, autoAdvance: true, textsDir: "/tmp/other" });
     const now = (await (await app.request("/api/config")).json()) as Record<string, unknown>;
-    expect(now).toMatchObject({ linesPerPage: 3, textsDir: "/tmp/other" });
+    expect(now).toMatchObject({ linesPerPage: 3, textsDir: resolve("/tmp/other") });
   });
 
   it("범위를 벗어나거나 모르는 값은 400이고 파일은 그대로", async () => {

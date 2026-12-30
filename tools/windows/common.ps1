@@ -1,9 +1,8 @@
-﻿# 실행기와 설치 스크립트가 같이 쓰는 것 (Windows). 이 파일은 UTF-8(BOM)로 저장해야 한글이 깨지지 않는다.
+﻿# 실행기와 바로가기 스크립트가 같이 쓰는 것 (Windows). 이 파일은 UTF-8(BOM)로 저장해야 한글이 깨지지 않는다.
 $NihongoRepo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $NihongoSupport = Join-Path $env:LOCALAPPDATA 'Nihongo'
 # standalone zip에 동봉된 전용 Node(최우선). 사용자 PC의 Node·PATH를 건드리지 않는다
 $NihongoBundledNode = Join-Path $NihongoRepo 'runtime\node.exe'
-# 설치.cmd가 내려받는 전용 Node. PATH를 건드리지 않고 이 앱만 쓴다
 $NihongoNodeDir = Join-Path $NihongoSupport 'node'
 $NihongoNodeVersion = [version]((Get-Content (Join-Path $NihongoRepo '.nvmrc') -TotalCount 1).Trim().TrimStart('v'))
 

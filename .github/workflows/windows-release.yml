@@ -43,11 +43,17 @@ jobs:
           cache: npm
 
       - name: Install and build web
+        shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run typecheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package standalone zip
         shell: powershell
