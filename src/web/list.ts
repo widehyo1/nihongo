@@ -111,6 +111,14 @@ export async function showList(root: HTMLElement): Promise<() => void> {
         <a class="kana-link" href="#/kana">가나 입력표</a>
       </header>
       <p class="lib-msg" role="status" hidden></p>
+      <div class="lib-transfer" hidden>
+        <form class="lib-import-form">
+          <label>서재 ZIP <input type="file" name="zip" accept=".zip,application/zip" required></label>
+          <label><input type="checkbox" name="overwrite"> 같은 이름의 글 덮어쓰기</label>
+          <button type="submit" class="primary">가져오기</button>
+          <button type="button" class="lib-import-cancel">닫기</button>
+        </form>
+      </div>
       <div class="lib-body">
         <nav class="lib-tree" aria-label="폴더"></nav>
         <div class="lib-main"></div>
@@ -120,6 +128,8 @@ export async function showList(root: HTMLElement): Promise<() => void> {
   const treeEl = root.querySelector<HTMLElement>(".lib-tree")!;
   const mainEl = root.querySelector<HTMLElement>(".lib-main")!;
   const msgEl = root.querySelector<HTMLElement>(".lib-msg")!;
+  const transferEl = root.querySelector<HTMLElement>(".lib-transfer")!;
+  const importForm = root.querySelector<HTMLFormElement>(".lib-import-form")!;
   const searchEl = root.querySelector<HTMLInputElement>(".lib-search")!;
   searchEl.value = "";
   requestAnimationFrame(() => {
@@ -171,7 +181,11 @@ export async function showList(root: HTMLElement): Promise<() => void> {
         <li><div class="node${view.kind === "recent" ? " selected" : ""}"><span class="twisty"></span><button type="button" class="folder-btn" data-virtual="recent">최근 친 글</button><small class="cnt">${Math.min(recent, RECENT_MAX)}</small></div></li>
         <li><div class="node${view.kind === "resume" ? " selected" : ""}"><span class="twisty"></span><button type="button" class="folder-btn" data-virtual="resume">이어서 칠 글</button><small class="cnt">${resume}</small></div></li>
       </ul>
-      <ul class="folders">${nodeHtml(tree, 0)}</ul>`;
+      <ul class="folders">${nodeHtml(tree, 0)}</ul>
+      <div class="lib-tree-actions">
+        <a class="tree-act" href="${libraryApi.exportUrl()}" download>서재 내보내기</a>
+        <button type="button" class="tree-act" data-lib-import>서재 가져오기</button>
+      </div>`;
   }
 
   // ── 오른쪽 ──
@@ -365,7 +379,17 @@ export async function showList(root: HTMLElement): Promise<() => void> {
   );
 
   root.addEventListener("click", (ev) => {
-    const el = (ev.target as HTMLElement).closest<HTMLElement>("[data-toggle],[data-go],[data-virtual],[data-folder-act],[data-act]");
+    const t = ev.target as HTMLElement;
+    if (t.closest("[data-lib-import]")) {
+      transferEl.hidden = !transferEl.hidden;
+      if (!transferEl.hidden) importForm.querySelector<HTMLInputElement>('input[name="zip"]')?.focus();
+      return;
+    }
+    if (t.closest(".lib-import-cancel")) {
+      transferEl.hidden = true;
+      return;
+    }
+    const el = t.closest<HTMLElement>("[data-toggle],[data-go],[data-virtual],[data-folder-act],[data-act]");
     if (!el || !root.contains(el)) return;
     if (el.dataset.toggle !== undefined) {
       const p = el.dataset.toggle;
@@ -447,6 +471,30 @@ export async function showList(root: HTMLElement): Promise<() => void> {
     } else if (ev.key === "Enter" && query !== "") {
       clearTimeout(vocaTimer);
       void searchVoca(query);
+    }
+  });
+
+  importForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fileInput = importForm.querySelector<HTMLInputElement>('input[name="zip"]')!;
+    const overwrite = importForm.querySelector<HTMLInputElement>('input[name="overwrite"]')!.checked;
+    const file = fileInput.files?.[0];
+    if (!file) return say("ZIP 파일을 선택하세요.", true);
+    const submitBtn = importForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    submitBtn.disabled = true;
+    try {
+      const r = await libraryApi.importZip(file, overwrite ? "overwrite" : "skip");
+      transferEl.hidden = true;
+      importForm.reset();
+      await reload();
+      const parts = [`추가 ${r.added}`, `덮어씀 ${r.updated}`, `건너뜀 ${r.skipped}`];
+      if (r.editsImported > 0) parts.push(`읽기 편집 ${r.editsImported}`);
+      if (r.userReadingsAdded + r.userReadingsUpdated > 0) parts.push(`사용자 사전 ${r.userReadingsAdded + r.userReadingsUpdated}`);
+      say(`서재를 가져왔습니다 (${parts.join(" · ")})`);
+    } catch (err) {
+      say((err as Error).message, true);
+    } finally {
+      submitBtn.disabled = false;
     }
   });
 

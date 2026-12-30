@@ -20,6 +20,14 @@
 .lib-tree .twisty { width: 1.2em; flex: none; border: none; background: none; padding: 0; cursor: pointer; color: var(--muted); font: inherit; font-size: 0.85em; text-align: center; }
 .lib-tree .folder-btn { flex: 1; min-width: 0; text-align: left; border: none; background: none; padding: 3px 2px; cursor: pointer; font: inherit; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-tree .cnt { flex: none; font-size: 0.8em; }
+.lib-tree-actions { display: flex; gap: 6px; padding: 8px 6px 4px; margin-top: 6px; border-top: 1px solid var(--line); }
+.lib-tree-actions .tree-act { flex: 1; text-align: center; border: 1px solid var(--line); background: var(--bg); border-radius: 4px; padding: 3px 6px; font: inherit; font-size: 0.8em; color: var(--ink); text-decoration: none; cursor: pointer; }
+.lib-tree-actions .tree-act:hover { border-color: var(--accent); color: var(--accent); }
+.lib-transfer { margin: 6px 0 10px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.lib-import-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 0.9em; }
+.lib-import-form button { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 3px 10px; cursor: pointer; font: inherit; color: var(--ink); }
+.lib-import-form button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lib-import-form button:hover { border-color: var(--accent); }
 
 .lib-main { min-width: 0; }
 .lib-main .lib-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }

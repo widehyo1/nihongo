@@ -123,3 +123,37 @@ export function setUserReading(dataDir: string, surface: string, reading: string
   writing = job.catch(() => {});
   return job;
 }
+
+/** 여러 항목을 기존 사전에 병합한다(서재 가져오기용). 잘못된 항목은 건너뛴다. */
+export function mergeUserReadings(
+  dataDir: string,
+  incoming: UserReadings,
+  overwrite: boolean,
+): Promise<{ added: number; updated: number }> {
+  const job = writing.then(async () => {
+    const cur = toObject(await loadUserDict(dataDir));
+    const parsed = compileUserDict(incoming);
+    let added = 0;
+    let updated = 0;
+    for (const [k, v] of parsed.entries) {
+      if (!(k in cur)) {
+        cur[k] = v;
+        added++;
+      } else if (overwrite && cur[k] !== v) {
+        cur[k] = v;
+        updated++;
+      }
+    }
+    if (added > 0 || updated > 0) {
+      const path = userReadingsPath(dataDir);
+      await mkdir(dataDir, { recursive: true });
+      const tmp = `${path}.${process.pid}.tmp`;
+      await writeFile(tmp, JSON.stringify(cur, null, 1));
+      await rename(tmp, path);
+      cache.delete(path);
+    }
+    return { added, updated };
+  });
+  writing = job.catch(() => {});
+  return job;
+}

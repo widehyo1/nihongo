@@ -28,6 +28,17 @@ async function call<T>(method: "GET" | "POST", url: string, body?: unknown): Pro
   return out;
 }
 
+export type LibraryImportResult = {
+  mode: "skip" | "overwrite";
+  added: number;
+  updated: number;
+  skipped: number;
+  editsImported: number;
+  metaImported: number;
+  userReadingsAdded: number;
+  userReadingsUpdated: number;
+};
+
 export const libraryApi = {
   folders: () => call<{ tree: FolderNode; relinked: { from: string; to: string }[] }>("GET", "/api/folders"),
   createFolder: (path: string) => call<{ path: string }>("POST", "/api/folders", { path }),
@@ -35,6 +46,17 @@ export const libraryApi = {
   move: (kind: EntryKind, from: string, to: string) =>
     call<{ kind: EntryKind; from: string; to: string; records: number }>("POST", "/api/folders/move", { kind, from, to }),
   trash: (kind: EntryKind, path: string) => call<{ kind: EntryKind; path: string; trashed: string }>("POST", "/api/folders/trash", { kind, path }),
+  exportUrl: (folder = "") => (folder ? `/api/library/export?folder=${encodeURIComponent(folder)}` : "/api/library/export"),
+  importZip: async (file: File, mode: "skip" | "overwrite"): Promise<LibraryImportResult> => {
+    const res = await fetch(`/api/library/import?mode=${mode}`, {
+      method: "POST",
+      headers: { "content-type": "application/zip" },
+      body: await file.arrayBuffer(),
+    });
+    const out = (await res.json()) as LibraryImportResult & { error?: string };
+    if (!res.ok) throw new Error(out.error ?? `서재 가져오기 실패: ${res.status}`);
+    return out;
+  },
 };
 
 /** 'a/b/c.txt' → 'a/b', 'c.txt' → '' */

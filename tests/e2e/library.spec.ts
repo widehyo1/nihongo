@@ -71,3 +71,37 @@ test("새 폴더에서 '새 글'을 작성·미리보기·저장하고 연습·�
     await request.post("/api/folders/trash", { data: { kind: "folder", path: folder } });
   }
 });
+
+test("서재 내보내기 ZIP으로 다른 서재/삭제된 글을 다시 가져올 수 있다", async ({ page, request }) => {
+  const folder = "e2e-이전폴더";
+  const id = `${folder}/옮길글.txt`;
+  try {
+    const created = await request.post("/api/text-raw", {
+      data: { folder, title: "옮길글", raw: "今日は良い天気です。\n" },
+    });
+    expect(created.status()).toBe(201);
+
+    // 서재 내보내기 ZIP 받기
+    const expRes = await request.get("/api/library/export");
+    expect(expRes.ok()).toBe(true);
+    const zipBuf = Buffer.from(await expRes.body());
+
+    // 폴더를 휴지통으로 지운 뒤 서재 UI에서 ZIP으로 다시 가져오기
+    await request.post("/api/folders/trash", { data: { kind: "folder", path: folder } });
+    await page.goto("/#/");
+    await expect(page.locator(`.folders .node[data-folder="${folder}"]`)).toHaveCount(0);
+
+    await page.locator("[data-lib-import]").click();
+    await page.locator('.lib-import-form input[name="zip"]').setInputFiles({
+      name: "nihongo-library.zip",
+      mimeType: "application/zip",
+      buffer: zipBuf,
+    });
+    await page.locator('.lib-import-form button[type="submit"]').click();
+    await expect(page.locator(".lib-msg")).toContainText("서재를 가져왔습니다");
+    await page.locator(`.folders [data-go="${folder}"]`).click();
+    await expect(page.locator(`li[data-id="${id}"]`)).toBeVisible();
+  } finally {
+    await request.post("/api/folders/trash", { data: { kind: "folder", path: folder } });
+  }
+});

@@ -25,6 +25,7 @@ import {
   safeFileName,
   safeFolder,
 } from "./ext/importer.ts";
+import { register as registerLibraryTransfer } from "./ext/libraryTransfer.ts";
 import { register as registerStudy } from "./ext/study.ts";
 import { register as registerVocab } from "./ext/vocab.ts";
 import { register as registerWords } from "./ext/words.ts";
@@ -293,7 +294,7 @@ export function createApp(
   // 확장 모듈 (docs/06 §10). 접두어가 서로 달라 순서는 상관없다.
   const ext: ExtContext = { paths: () => paths, getProvider, dictFetch: opts.dictFetch };
   const importer = opts.importer ? createImporter(opts.importer) : registerImporter;
-  for (const reg of [registerFolders, importer, registerWords, registerDict, registerVocab, registerStudy]) reg(app, ext);
+  for (const reg of [registerFolders, registerLibraryTransfer, importer, registerWords, registerDict, registerVocab, registerStudy]) reg(app, ext);
 
   return app;
 }
