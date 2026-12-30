@@ -26,11 +26,14 @@
 .lib-main h2 { margin: 4px 0 8px; font-size: 1.15em; }
 .lib-main h3 { margin: 16px 0 6px; font-size: 1em; }
 .lib-main .crumbs a { text-decoration: none; }
-.lib-main .folder-actions { display: inline-flex; gap: 6px; margin-left: auto; }
-.lib-main .folder-actions button, .lib-main .ent-btn, .lib-main .chip {
-  border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 2px 8px; cursor: pointer; font: inherit; font-size: 0.85em; color: var(--ink);
+.lib-main .folder-actions { display: inline-flex; gap: 6px; margin-left: auto; align-items: center; }
+.lib-main .folder-actions button, .lib-main .folder-actions a.folder-new-text, .lib-main .ent-btn, .lib-main .chip {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 2px 8px; cursor: pointer; font: inherit; font-size: 0.85em; color: var(--ink); text-decoration: none;
 }
-.lib-main .folder-actions button:hover, .lib-main .ent-btn:hover, .lib-main .chip:hover { border-color: var(--accent); }
+.lib-main .folder-actions a.folder-new-text.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lib-main .folder-actions button:hover, .lib-main .folder-actions a.folder-new-text:hover, .lib-main .ent-btn:hover, .lib-main .chip:hover { border-color: var(--accent); }
+.library .lib-msg .links { display: inline-flex; gap: 10px; margin-left: 8px; }
+.library .lib-msg .links .primary { font-weight: 700; }
 .lib-main .subfolders { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .lib-main .chip::before { content: "▸ "; color: var(--muted); }
 .lib-main .empty { color: var(--muted); }

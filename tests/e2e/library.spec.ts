@@ -31,3 +31,43 @@ test("서재의 '예습'은 그 글의 text: 덱 학습 화면을 연다", async
   await expect(page).toHaveURL(/#\/study\?deck=text%3Ae2e%2F/);
   await expect(page.getByTestId("study-prompt")).toBeVisible();
 });
+
+test("새 폴더에서 '새 글'을 작성·미리보기·저장하고 연습·휴지통까지 동작한다", async ({ page, request }) => {
+  const folder = "e2e-작성폴더";
+  try {
+    await page.goto("/#/");
+    page.once("dialog", (d) => void d.accept(folder));
+    await page.locator('[data-folder-act="new"]').click();
+    await page.locator(`.folders [data-go="${folder}"]`).click();
+
+    await page.locator(".folder-actions a.folder-new-text").click();
+    await expect(page).toHaveURL(new RegExp(`#/new\\?f=${encodeURIComponent(folder)}`));
+    await expect(page.locator('input[name="folder"]')).toHaveValue(folder);
+
+    await page.locator('input[name="title"]').fill("自作テスト");
+    await expect(page.locator('input[name="name"]')).toHaveValue("自作テスト.txt");
+    const ta = page.getByLabel("원문");
+    await ta.fill("今日（こんにち）は天気です。\n明日も晴れです。");
+
+    // 괄호 읽기 변환 + 자동 요미가나 미리보기 + 줄번호 일치 확인
+    const conv = page.getByRole("button", { name: /괄호 읽기 → ＜＞/ });
+    await expect(conv).toBeVisible();
+    await conv.click();
+    await expect(page.locator(".raw-olines .ol.title .ol-ln.empty")).toHaveCount(1);
+    await expect(page.locator(".raw-olines ruby").first()).toHaveText("今日こんにち");
+    await expect(page.locator(".raw-olines .seg.auto", { hasText: "天気" }).locator("rt")).toHaveText("てんき");
+
+    // 저장하면 해당 서재 폴더로 돌아오고 '바로 연습' 링크와 글 목록에 보인다
+    await page.locator(".new-text .raw-save").click();
+    await expect(page.locator(".lib-msg")).toContainText(`${folder}/自作テスト.txt`);
+    const row = page.locator(`li[data-id="${folder}/自作テスト.txt"]`);
+    await expect(row).toBeVisible();
+
+    // 연습 화면 진입 확인
+    await row.locator("a.start").click();
+    await expect(page.getByTestId("status")).toBeVisible();
+    await expect(page.locator(".line.current .src rt").first()).toHaveText("こんにち");
+  } finally {
+    await request.post("/api/folders/trash", { data: { kind: "folder", path: folder } });
+  }
+});

@@ -92,6 +92,16 @@ export const api = {
     if (!res.ok) throw new Error(out.error ?? `원문 저장 실패: ${res.status}`);
     return out;
   },
+  createTextRaw: async (body: { folder?: string; name?: string; title?: string; raw: string }): Promise<TextBody & { raw: string }> => {
+    const res = await fetch("/api/text-raw", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const out = (await res.json()) as TextBody & { raw: string; error?: string };
+    if (!res.ok) throw new Error(out.error ?? `새 글 저장 실패: ${res.status}`);
+    return out;
+  },
   putReading: async (
     id: string,
     body: { sha1: string; line: number; start: number; end: number; reading: string | null },

@@ -7,6 +7,7 @@ import { api } from "./api.ts";
 import { esc } from "./dom.ts";
 import { showKana } from "./kana.ts";
 import { showList } from "./list.ts";
+import { showNewText } from "./newText.ts";
 import { showPractice } from "./practice.ts";
 import { showReading } from "./reading.ts";
 import { showSettings } from "./settings.ts";
@@ -85,6 +86,8 @@ async function route() {
       const r = /^#\/reading\/([^?]+)(?:\?line=(\d+))?$/.exec(hash);
       if (!r) throw new Error("잘못된 주소");
       next = await showReading(view, decodeURIComponent(r[1]!), Number(r[2] ?? 0));
+    } else if (h.name === "new") {
+      next = await showNewText(view, h.query);
     } else if (h.name === "import") {
       next = await showImport(view, h.query, h.rest);
     } else if (h.name === "vocab") {

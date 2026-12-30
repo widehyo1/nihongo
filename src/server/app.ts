@@ -1,11 +1,13 @@
 /** HTTP API (docs/03 §6). 개발 시에는 Vite 미들웨어로, 운영 시에는 main.ts가 띄운다. */
 import { readFileSync } from "node:fs";
+import { mkdir, realpath, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Hono } from "hono";
 import { normalizeNewlines } from "../core/lyrics.ts";
 import { parseDocument, parseLine } from "../core/text.ts";
 import { type Config, ConfigError, configPath, resolvedPaths, saveConfig, validatePatch } from "./config.ts";
 import { FolderConflictError, relinkTexts } from "./folders.ts";
-import { NotFoundError, PathError, readText, readTextRaw, scanTexts, writeTextRaw } from "./library.ts";
+import { NotFoundError, PathError, isInside, readText, readTextRaw, resolveTextPath, scanTexts, writeTextRaw } from "./library.ts";
 import { readMeta, writeMeta } from "./meta.ts";
 import { type ReadingProvider, fillLine, kuromojiProvider } from "./reading.ts";
 import { ValidationError, appendResult, readSummaries, validateResult } from "./store.ts";
@@ -16,7 +18,13 @@ import type { FetchLike } from "./dict/index.ts";
 import type { ExtContext } from "./ext/context.ts";
 import { register as registerDict } from "./ext/dict.ts";
 import { register as registerFolders } from "./ext/folders.ts";
-import { type ImporterDeps, createImporter, register as registerImporter } from "./ext/importer.ts";
+import {
+  type ImporterDeps,
+  createImporter,
+  register as registerImporter,
+  safeFileName,
+  safeFolder,
+} from "./ext/importer.ts";
 import { register as registerStudy } from "./ext/study.ts";
 import { register as registerVocab } from "./ext/vocab.ts";
 import { register as registerWords } from "./ext/words.ts";
@@ -160,6 +168,67 @@ export function createApp(
     const id = c.req.query("id");
     if (!id) throw new ValidationError("id가 없습니다");
     return c.json(await readTextRaw(paths.textsDir, id));
+  });
+
+  app.post("/api/text-raw", async (c) => {
+    let body: Record<string, unknown>;
+    try {
+      body = (await c.req.json()) as Record<string, unknown>;
+    } catch {
+      throw new ValidationError("JSON이 아닙니다");
+    }
+    if (typeof body.raw !== "string") throw new ValidationError("본문이 문자열이 아닙니다");
+    if (body.raw.length > MAX_RAW_TEXT) throw new ValidationError("글이 너무 깁니다");
+    if (body.folder !== undefined && typeof body.folder !== "string") throw new ValidationError("folder가 문자열이 아닙니다");
+    if (body.name !== undefined && typeof body.name !== "string") throw new ValidationError("name이 문자열이 아닙니다");
+    if (body.title !== undefined && typeof body.title !== "string") throw new ValidationError("title이 문자열이 아닙니다");
+
+    const titleIn = (body.title ?? "").trim();
+    const nameIn = (body.name ?? "").trim();
+    const folderIn = (body.folder ?? "").trim();
+
+    let content = normalizeNewlines(body.raw);
+    if (titleIn !== "" && !/^#\s+/.test(content.trimStart())) {
+      content = `# ${titleIn}\n${content}`;
+    }
+    if (!content.endsWith("\n")) content += "\n";
+
+    const parsed = parseDocument(content, "");
+    if (parsed.lines.length === 0) throw new ValidationError("본문에 내용이 없습니다");
+
+    const baseName = nameIn || titleIn || parsed.title;
+    if (baseName === "") throw new ValidationError("제목 또는 파일 이름을 입력하세요");
+
+    const folder = folderIn === "" ? "" : safeFolder(folderIn);
+    const name = safeFileName(baseName);
+    const id = folder === "" ? name : `${folder}/${name}`;
+
+    await mkdir(paths.textsDir, { recursive: true });
+    const realRoot = await realpath(paths.textsDir);
+    let dir = realRoot;
+    for (const seg of folder === "" ? [] : folder.split("/")) {
+      const nextDir = join(dir, seg);
+      try {
+        await mkdir(nextDir);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      }
+      const real = await realpath(nextDir);
+      if (!isInside(realRoot, real)) throw new PathError(`디렉터리 밖을 가리킴: ${folder}`);
+      if (!(await stat(real)).isDirectory()) throw new PathError(`폴더가 아님: ${folder}`);
+      dir = real;
+    }
+
+    try {
+      await writeFile(join(dir, name), Buffer.from(content, "utf8"), { flag: "wx" });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new ConflictError(`이미 있는 글입니다: ${id}`);
+      throw e;
+    }
+    await resolveTextPath(paths.textsDir, id);
+    const next = await readText(paths.textsDir, id);
+    const { lines } = await linesForClient(next, paths.dataDir, getProvider);
+    return c.json({ id, title: next.doc.title, sha1: next.sha1, lines, raw: content }, 201);
   });
 
   app.put("/api/text-raw", async (c) => {

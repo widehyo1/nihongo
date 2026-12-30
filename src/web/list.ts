@@ -131,6 +131,11 @@ export async function showList(root: HTMLElement): Promise<() => void> {
     msgEl.textContent = text;
     msgEl.classList.toggle("error", bad);
   }
+  function sayHtml(html: string) {
+    msgEl.hidden = html === "";
+    msgEl.innerHTML = html;
+    msgEl.classList.remove("error");
+  }
 
   function setView(v: View) {
     view = v;
@@ -171,7 +176,11 @@ export async function showList(root: HTMLElement): Promise<() => void> {
 
   // ── 오른쪽 ──
   function folderActions(path: string): string {
-    const buttons = [`<button type="button" data-folder-act="new">새 폴더</button>`];
+    const newHref = path === "" ? "#/new" : `#/new?f=${encodeURIComponent(path)}`;
+    const buttons = [
+      `<a class="folder-new-text primary" href="${newHref}">새 글</a>`,
+      `<button type="button" data-folder-act="new">새 폴더</button>`,
+    ];
     if (path !== "") {
       buttons.push(`<button type="button" data-folder-act="rename">이름 바꾸기</button>`);
       buttons.push(`<button type="button" data-folder-act="trash">휴지통으로</button>`);
@@ -192,7 +201,8 @@ export async function showList(root: HTMLElement): Promise<() => void> {
   function renderMain() {
     if (query !== "") return renderSearch();
     if (texts.length === 0 && tree.children.length === 0) {
-      mainEl.innerHTML = `<p>글이 없습니다. ${esc(config.textsDir)}에 .txt 파일을 넣거나 <a href="#/import">가져오기</a>에서 가사를 가져오세요.</p>`;
+      mainEl.innerHTML = `<div class="lib-head"><h2 class="crumbs">${crumbs("")}</h2>${folderActions("")}</div>
+        <p>글이 없습니다. <a href="#/new">새 글</a>을 쓰거나 ${esc(config.textsDir)}에 .txt 파일을 넣거나 <a href="#/import">가져오기</a>에서 가사를 가져오세요.</p>`;
       return;
     }
     if (view.kind === "recent" || view.kind === "resume") {
@@ -440,7 +450,16 @@ export async function showList(root: HTMLElement): Promise<() => void> {
     }
   });
 
-  if (folders0?.relinked.length) say(`옮긴 글 ${folders0.relinked.length}개의 기록을 이었습니다.`);
+  const initQ = new URLSearchParams(location.hash.split("?", 2)[1] ?? "");
+  const createdId = initQ.get("created");
+  if (createdId) {
+    sayHtml(
+      `저장했습니다: <code>${esc(createdId)}</code> <span class="links"><a class="primary" href="${practiceHref(createdId)}">바로 연습</a><a href="${readingHref(createdId)}">읽기 고치기</a></span>`,
+    );
+    history.replaceState(null, "", viewHash(view));
+  } else if (folders0?.relinked.length) {
+    say(`옮긴 글 ${folders0.relinked.length}개의 기록을 이었습니다.`);
+  }
   if (!sameView(view, { kind: "folder", path: "" })) history.replaceState(null, "", viewHash(view));
   render();
   return () => {

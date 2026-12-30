@@ -117,3 +117,48 @@ describe("POST /api/preview-readings", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("POST /api/text-raw", () => {
+  it("지정한 폴더에 새 글을 만들고 중복·잘못된 입력은 거부한다", async () => {
+    dir = await mkdtemp(join(tmpdir(), "nihongo-"));
+    const textsDir = join(dir, "texts");
+    const app = createApp(
+      { ...DEFAULT_CONFIG, textsDir, dataDir: join(dir, "data") },
+      async () => ({ name: "fake", tokenize: (text) => [{ surface: text }] }),
+    );
+    const created = await app.request("/api/text-raw", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ folder: "뉴스/정치", title: "今日の記事", raw: "天気は晴れです。\n" }),
+    });
+    expect(created.status).toBe(201);
+    const body = (await created.json()) as { id: string; title: string; raw: string };
+    expect(body.id).toBe("뉴스/정치/今日の記事.txt");
+    expect(body.title).toBe("今日の記事");
+    expect(body.raw).toBe("# 今日の記事\n天気は晴れです。\n");
+    expect(await readFile(join(textsDir, "뉴스", "정치", "今日の記事.txt"), "utf8")).toBe(body.raw);
+
+    // 같은 이름으로 다시 만들면 409
+    const dup = await app.request("/api/text-raw", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ folder: "뉴스/정치", title: "今日の記事", raw: "別の本文" }),
+    });
+    expect(dup.status).toBe(409);
+
+    // 경로 탈출·빈 본문은 400
+    const badPath = await app.request("/api/text-raw", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ folder: "../escape", title: "x", raw: "本文" }),
+    });
+    expect(badPath.status).toBe(400);
+
+    const emptyBody = await app.request("/api/text-raw", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ folder: "", title: "빈글", raw: "   \n" }),
+    });
+    expect(emptyBody.status).toBe(400);
+  });
+});
