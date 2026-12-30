@@ -1,7 +1,7 @@
 {
   "name": "nihongo",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "일본어 긴 글 타자연습 (한컴 타자연습 긴 글 연습 UX 기반)",
   "type": "module",
   "engines": {
