@@ -3,6 +3,7 @@
  * #/import 가져오기, #/vocab 단어장, #/kanji 한자, #/study?deck= 학습, #/settings 설정.
  */
 import "./style.css";
+import { api } from "./api.ts";
 import { esc } from "./dom.ts";
 import { showKana } from "./kana.ts";
 import { showList } from "./list.ts";
@@ -21,16 +22,24 @@ const root = document.querySelector<HTMLElement>("#app")!;
 /** 위쪽 고정 메뉴 (docs/06 §3). 연습 화면에서는 숨긴다. */
 const nav = document.createElement("nav");
 nav.className = "topnav";
-nav.innerHTML = [
-  ["#/", "서재"],
-  ["#/import", "가져오기"],
-  ["#/vocab", "단어장"],
-  ["#/kanji", "한자"],
-  ["#/settings", "설정"],
-]
-  .map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`)
-  .join("");
+nav.innerHTML =
+  [
+    ["#/", "서재"],
+    ["#/import", "가져오기"],
+    ["#/vocab", "단어장"],
+    ["#/kanji", "한자"],
+    ["#/settings", "설정"],
+  ]
+    .map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`)
+    .join("") + `<span class="app-version" title="앱 버전"></span>`;
 root.before(nav);
+const versionEl = nav.querySelector<HTMLElement>(".app-version")!;
+void api
+  .config()
+  .then((c) => {
+    versionEl.textContent = `v${c.version}`;
+  })
+  .catch(() => {});
 function updateNav(hash: string) {
   nav.hidden = hash.startsWith("#/practice/");
   const cur = "#/" + (hash.slice(2).split(/[/?]/)[0] ?? "");

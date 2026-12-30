@@ -1,4 +1,5 @@
 /** HTTP API (docs/03 §6). 개발 시에는 Vite 미들웨어로, 운영 시에는 main.ts가 띄운다. */
+import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import { normalizeNewlines } from "../core/lyrics.ts";
 import { parseDocument, parseLine } from "../core/text.ts";
@@ -21,6 +22,15 @@ import { register as registerVocab } from "./ext/vocab.ts";
 import { register as registerWords } from "./ext/words.ts";
 
 export class ConflictError extends Error {}
+
+const APP_VERSION: string = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version?: unknown };
+    return typeof pkg.version === "string" ? pkg.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+})();
 
 export function createApp(
   initial: Config,
@@ -49,6 +59,7 @@ export function createApp(
 
   app.get("/api/config", (c) =>
     c.json({
+      version: APP_VERSION,
       inputMode: config.inputMode,
       linesPerPage: config.linesPerPage,
       gaugeMaxKpm: config.gaugeMaxKpm,

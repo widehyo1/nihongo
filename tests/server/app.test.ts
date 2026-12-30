@@ -27,6 +27,7 @@ describe("설정과 /api/config", () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.textsDir).toBe("/tmp/texts");
     expect(body.linesPerPage).toBe(5);
+    expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(body).not.toHaveProperty("port");
   });
 });

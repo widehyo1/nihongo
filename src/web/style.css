@@ -143,9 +143,10 @@ small { color: var(--muted); }
 .update-note { position: fixed; left: 16px; bottom: 16px; z-index: 20; background: #fff3cd; border: 1px solid #e0c060; border-radius: 6px; padding: 8px 12px; }
 
 /* 위쪽 메뉴 (docs/06 §3) */
-.topnav { max-width: 1280px; margin: 0 auto; padding: 8px 16px 0; display: flex; gap: 4px; }
+.topnav { max-width: 1280px; margin: 0 auto; padding: 8px 16px 0; display: flex; gap: 4px; align-items: center; }
 .topnav a { padding: 6px 12px; border-radius: 6px 6px 0 0; text-decoration: none; color: var(--muted); }
 .topnav a.active { background: var(--panel); color: var(--accent); font-weight: 600; border: 1px solid var(--line); border-bottom-color: var(--panel); }
+.topnav .app-version { margin-left: auto; font-size: 0.8em; color: var(--muted); }
 
 /* 연습 화면 나가기 버튼, 결과 카드 버튼 */
 .status .exit-btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; white-space: nowrap; }

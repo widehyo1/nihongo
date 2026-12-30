@@ -11,6 +11,8 @@ test.afterEach(async ({ request }) => {
 test("설정을 저장하면 연습 화면에 반영되고, 쪽마다 결과를 보는 동안 시간이 멈춘다", async ({ page }) => {
   await page.clock.install();
   await page.goto("/#/settings");
+  await expect(page.locator(".topnav .app-version")).toHaveText(/^v\d+\.\d+\.\d+/);
+  await expect(page.locator(".settings-version")).toContainText(/v\d+\.\d+\.\d+/);
   await page.getByLabel("쪽당 줄 수").fill("1");
   await page.getByLabel("자유 연습에서 쪽마다 결과 보기").check();
   await page.getByRole("button", { name: "저장" }).click();

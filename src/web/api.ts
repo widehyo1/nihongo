@@ -2,6 +2,7 @@
 import type { Line, Segment } from "../core/text.ts";
 
 export type ClientConfig = {
+  version: string;
   inputMode: "romaji" | "ime";
   linesPerPage: number;
   gaugeMaxKpm: number;

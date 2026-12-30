@@ -29,6 +29,7 @@ export async function showSettings(root: HTMLElement): Promise<() => void> {
         ${check("resultPerPage", c.resultPerPage, "자유 연습에서 쪽마다 결과 보기", "보는 동안 시간은 멈춘다")}
         <label class="row">기호 대응 <input name="punctMap" value="${esc(punct)}" size="40"> <small>키=글자, 공백으로 구분 (예: -=ー ,=、)</small></label>
         <p class="row"><small>기록 위치: ${esc(c.dataDir)} (바꾸려면 설정 파일을 고치고 다시 실행)</small></p>
+        <p class="row settings-version"><small>앱 버전: v${esc(c.version)}</small></p>
         <button type="submit">저장</button> <span class="msg" role="status"></span>
       </form>
       <section class="settings-dict">
